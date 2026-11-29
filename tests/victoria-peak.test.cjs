@@ -22,3 +22,19 @@ test('Sky Terrace 428 has a roof deck and an unobstructed harbour-facing camera'
  assert.ok(labels.includes('凌霄閣 · 摩天台428'));
  for(let t=0;t<=1;t+=.025)assert.ok(430-231*t>ground(-1040+650*t,-2432+2252*t));
 });
+
+test('paired trains dwell, pass on separate tracks and stay above the hillside',()=>{
+ const state=globalThis.VictoriaPeak.tramState;
+ assert.deepEqual(state(0),state(9));
+ assert.deepEqual(state(0),state(208));
+ assert.ok(state(0).pos[1]>390 && state(104).pos[1]<50);
+ const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ assert.ok(distance(state(57,0,0).pos,state(57,1,0).pos)>4);
+ for(let t=0;t<208;t+=.5)for(let train=0;train<2;train++){
+  const a=state(t,train,0),b=state(t,train,1);
+  for(const {pos:[x,y,z],pitch} of [a,b]){
+   assert.ok(y>=ground(x,z));assert.ok(Math.abs(pitch)<28*Math.PI/180);
+  }
+  assert.ok(distance(a.pos,b.pos)>13 && distance(a.pos,b.pos)<15);
+ }
+});
