@@ -38,7 +38,7 @@ vec3 atmosphere(vec3 d){
 const scene=program(`#version 300 es
 precision highp float;layout(location=0)in vec3 aPos;layout(location=1)in vec3 aNormal;layout(location=2)in vec2 aUV;layout(location=3)in vec3 aColor;layout(location=4)in vec4 aMat;uniform mat4 model,view,proj,refVP;out vec3 wp,n,col,localPos;out vec2 uv;out vec4 mat,reflection;out float depth;uniform float time;${oceanGLSL}
 void main(){vec4 w=model*vec4(aPos,1);if((aMat.w>2.5&&aMat.w<3.5)||(aMat.w>7.5&&aMat.w<8.5))w.y+=oceanWave(w.xz,time).x;wp=w.xyz;localPos=aPos;n=normalize(mat3(model)*aNormal);col=aColor;uv=aUV;mat=aMat;vec4 v=view*w;depth=-v.z;reflection=refVP*w;gl_Position=proj*v;}`,`#version 300 es
-precision highp float;in vec3 wp,n,col,localPos;in vec2 uv;in vec4 mat,reflection;in float depth;uniform vec3 eye;uniform float time;uniform bool environmentHigh;uniform sampler2D weatherTex,jetMarkTex;uniform sampler2D windowsTex,reflectTex,materialTex,facadeTex,shadowNearTex,shadowFarTex,stationTex,hyattTex,districtTex,streetTex;uniform mat4 shadowNearVP,shadowFarVP;uniform vec2 shadowTexel;uniform bool shadowsOn;uniform bool reflectionPass,materialReady,facadeReady;layout(location=0)out vec4 outColor;layout(location=1)out vec4 outNormal;const float PI=3.14159265;
+precision highp float;in vec3 wp,n,col,localPos;in vec2 uv;in vec4 mat,reflection;in float depth;uniform vec3 eye;uniform float time;uniform bool environmentHigh;uniform sampler2D weatherTex,jetMarkTex,woodlandTex;uniform sampler2D windowsTex,reflectTex,materialTex,facadeTex,shadowNearTex,shadowFarTex,stationTex,hyattTex,districtTex,streetTex;uniform mat4 shadowNearVP,shadowFarVP;uniform vec2 shadowTexel;uniform bool shadowsOn;uniform bool reflectionPass,materialReady,facadeReady;layout(location=0)out vec4 outColor;layout(location=1)out vec4 outNormal;const float PI=3.14159265;
 ${oceanGLSL}
 ${atmosphereGLSL}
 vec3 sky(vec3 d){return atmosphere(d);}
@@ -190,6 +190,12 @@ if(type>17.5&&type<18.5){base=groundPaving(wp.xz);rough=.82+.08*groundHash(floor
 if(type>18.5&&type<19.5){base=groundAsphalt(wp.xz);rough=.88;metal=.01;}
 // Fine standing seams and soft panel variation in the aluminium shell.
 if(type>14.5&&type<15.5){vec2 g=wp.xz/vec2(4.0,6.0);vec2 f=abs(fract(g)-.5);float seam=1.-smoothstep(.465,.495,max(f.x,f.y));float tone=fract(sin(dot(floor(g),vec2(127.1,311.7)))*43758.5453);base=col*(.84+.16*tone)*mix(.76,1.,seam);rough=.34;metal=.68;}
+if(type>21.5&&type<22.5){
+ vec2 forestUV=(wp.xz+vec2(.19,-.12)*wp.y)/64.;
+ vec3 leaves=texture(woodlandTex,forestUV).rgb;
+ vec3 broad=texture(woodlandTex,mat2(.8,.6,-.6,.8)*forestUV*.38).rgb;
+ base=col*.42+leaves*leaves*.55+broad*broad*.24;
+}
 if(aircraft&&materialReady){vec3 skin=texture(materialTex,vec2(.504,.504)+fract(uv)*.492).rgb;base*=mix(vec3(.65),skin*1.75,.72);rough=clamp(.23+skin.r*.18,.22,.5);}
 if(wet>.5&&materialReady){vec3 road=texture(materialTex,vec2(.004)+fract(wp.xz*.018)*.492).rgb;base=mix(base,road,.7);rough=.16;}
 if(aircraft){
@@ -344,6 +350,17 @@ for(let building=0;building<2;building++)for(let row=0;row<16;row++)for(let col=
 }
 let districtTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,districtTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,districtCanvas);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 let materialReady=false,materialTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,materialTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([150,155,160,255]));let materialImage=new Image();materialImage.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,materialTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,materialImage);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);let aniso=gl.getExtension('EXT_texture_filter_anisotropic');if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));materialReady=true;};materialImage.src='assets/harbour-surface-atlas-v4.webp';
+const woodlandTex=gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D,woodlandTex);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([56,81,47,255]));
+gl.generateMipmap(gl.TEXTURE_2D);
+const woodlandImage=new Image();
+woodlandImage.onload=()=>{
+ gl.bindTexture(gl.TEXTURE_2D,woodlandTex);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,woodlandImage);
+ gl.generateMipmap(gl.TEXTURE_2D);
+};
+woodlandImage.src='assets/peak-woodland.webp';
 let facadeReady=false,facadeTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,facadeTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([110,135,150,255]));
 let facadeImage=new Image();facadeImage.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,facadeTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,facadeImage);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);let an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));facadeReady=true;};facadeImage.src='assets/central-curtainwall-v6.webp';
 // V5: harbour geography runs east-west; Hong Kong Island is south, Kowloon north.
@@ -1066,12 +1083,22 @@ for(let side of [-1,1])for(let col=0;col<16;col++){let x=-2160+col*284;
 // Broad, layered island mountain backdrop follows the city instead of isolated cones.
 // Interpret the ridges behind Central as separate peaks and gullies rather than one green wall.
 function hill(x,z){return VictoriaPeak.height(x,z);}
-for(let ix=0;ix<200;ix++)for(let iz=0;iz<36;iz++){
- let x=-6500+ix*65,z=-1750-iz*70,pp=[[x,hill(x,z),z],[x+65,hill(x+65,z),z],[x+65,hill(x+65,z-70),z-70],[x,hill(x,z-70),z-70]];
- for(let j of [0,1,2,0,2,3]){let p=pp[j],n=norm([hill(p[0]-3,p[2])-hill(p[0]+3,p[2]),6,hill(p[0],p[2]-3)-hill(p[0],p[2]+3)]);
-  let slope=1-n[1],vegetation=.5+.5*Math.sin(p[0]*.008+p[2]*.013)*Math.cos(p[2]*.019-p[0]*.004),rock=clamp((slope-.22)*1.6,0,.45),haze=clamp((-p[2]-2400)/2600,0,.23);
-  let c=[.045+vegetation*.026+rock*.065,.085+vegetation*.035+rock*.035,.055+vegetation*.02+rock*.04];c=c.map((v,i)=>mix(v,[.19,.23,.23][i],haze));
-  world.a.push(...p,...n,0,0,...c,.95,.02,0,0);
+{
+ const xs=[],zs=[];
+ for(let x=-6500;x<=6500;x+=x>=-1950&&x< -195?32.5:65)xs.push(x);
+ for(let z=-1750;z>=-4270;z-=z> -2870?35:70)zs.push(z);
+ const heights=xs.map(x=>zs.map(z=>hill(x,z)));
+ const vertices=xs.map((x,i)=>zs.map((z,j)=>{
+  const l=Math.max(0,i-1),r=Math.min(xs.length-1,i+1);
+  const f=Math.max(0,j-1),b=Math.min(zs.length-1,j+1);
+  const n=norm([(heights[l][j]-heights[r][j])/(xs[r]-xs[l]),1,
+   (heights[i][b]-heights[i][f])/(zs[f]-zs[b])]);
+  const rock=clamp((1-n[1]-.22)*1.6,0,.45);
+  return [x,heights[i][j],z,...n,0,0,.063+rock*.065,.116+rock*.035,.067+rock*.04,.95,.02,0,22];
+ }));
+ for(let i=1;i<xs.length;i++)for(let j=1;j<zs.length;j++){
+  const a=vertices[i-1][j-1],b=vertices[i][j-1],c=vertices[i][j],d=vertices[i-1][j];
+  world.a.push(...a,...b,...c,...a,...c,...d);
  }
 }
 VictoriaPeak.build({world,landmark,bounds});
@@ -2181,7 +2208,7 @@ function segmentDistance(a,b,p){let ab=sub(b,a),t=clamp(dot(sub(p,a),ab)/Math.ma
 function bindTex(unit,t){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t)}function draw(mesh,m){m4(scene,'model',m);gl.bindVertexArray(mesh.vao);gl.drawArrays(gl.TRIANGLES,0,mesh.count)}let I=identity();
 function skyDraw(eye,target){gl.disable(gl.DEPTH_TEST);use(skyP);let f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f);v3(skyP,'front',f);v3(skyP,'right',r);v3(skyP,'up',u);f1(skyP,'aspect',aspect);f1(skyP,'time',environmentTime());v3(skyP,'eye',eye);i1(skyP,'environmentHigh',quality==='high'?1:0);i1(skyP,'weatherTex',11);bindTex(11,weatherTex);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST)}
 function drawParticles(eye,target){if(!particles.length)return;let sorted=particles.slice().sort((a,b)=>len(sub(b.pos,eye))-len(sub(a.pos,eye))),data=[];for(let p of sorted){let t=clamp(p.life/p.max,0,1),kind=p.kind??0,col=p.color||[1,.8,.55],opacity=kind===1?Math.min(1,(1-t)*6)*Math.min(1,t*3)*.65:Math.min(1,t*3);data.push(...p.pos,p.scale,...col,opacity,kind);}use(particleP);m4(particleP,'view',look(eye,target));m4(particleP,'proj',proj);let f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0]));v3(particleP,'right',r);v3(particleP,'up',cross(r,f));f1(particleP,'time',time);gl.bindVertexArray(particleVAO);gl.bindBuffer(gl.ARRAY_BUFFER,particleBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawBuffers([gl.COLOR_ATTACHMENT0]);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.drawArraysInstanced(gl.TRIANGLES,0,6,sorted.length);gl.depthMask(true);gl.disable(gl.BLEND);}
-function drawScene(eye,target,isRef){let v=look(eye,target);skyDraw(eye,target);use(scene);i1(scene,'jetMarkTex',12);bindTex(12,jetMarkTex);m4(scene,'view',v);m4(scene,'proj',proj);m4(scene,'refVP',refVP);v3(scene,'eye',eye);f1(scene,'time',environmentTime());i1(scene,'environmentHigh',quality==='high'?1:0);i1(scene,'weatherTex',11);bindTex(11,weatherTex);i1(scene,'reflectionPass',isRef?1:0);m4(scene,'shadowNearVP',shadowMaps[0].vp);m4(scene,'shadowFarVP',shadowMaps[1].vp);v2(scene,'shadowTexel',[1/shadowMaps[0].size,1/shadowMaps[1].size]);i1(scene,'shadowsOn',shadowsEnabled?1:0);i1(scene,'shadowNearTex',5);i1(scene,'shadowFarTex',6);bindTex(5,shadowMaps[0].tex);bindTex(6,shadowMaps[1].tex);i1(scene,'streetTex',10);bindTex(10,streetTex);i1(scene,'windowsTex',0);i1(scene,'reflectTex',1);i1(scene,'materialTex',3);i1(scene,'materialReady',materialReady?1:0);i1(scene,'stationTex',7);bindTex(7,stationTex);i1(scene,'hyattTex',8);bindTex(8,hyattTex);i1(scene,'districtTex',9);bindTex(9,districtTex);i1(scene,'facadeTex',4);i1(scene,'facadeReady',facadeReady?1:0);bindTex(4,facadeTex);bindTex(3,materialTex);bindTex(0,winTex);bindTex(1,isRef?winTex:refTex);draw(worldMesh,I);for(let c of marketDetailChunks){let range=quality==='high'?650:320;if(Math.hypot(eye[0]-c.x,eye[2]-c.z)<range&&Math.abs(eye[1])<260)draw(c.mesh,I);}if(!isRef){draw(wetMesh,I);draw(quality==='high'?waterMesh:waterLiteMesh,I)}drawHarbourTraffic(isRef);if(mode==='play'&&supplyCooldown<=0)draw(supplyMesh,model(supplyPoint,0,0,time*.12));if(mode==='intro'){let u=clamp(introAge/INTRO_LENGTH,0,1);drawJet(model(introPosition(),0,mix(.12,0,u),-.05),aircraftType==='viper',100,6,0,.12,185);}else if(mode==='menu'){drawJet(model([40,155,500],-.2,-.02,-.12,2),aircraftType==='viper',100,6,0,0,115);}else if(mode==='study'&&studyView===50){drawJet(model([0,300,0]),aircraftType==='viper',player.hp,player.missiles,Math.sin(time)*.7,Math.sin(time*.7)*.3,150);}else if(mode!=='study'){if((camMode!=='cockpit'||mode==='crash'||mode==='end')&&!(crash&&crash.grounded))drawJet(model(player.pos,player.yaw,player.pitch,player.roll),aircraftType==='viper',player.hp,player.missiles,player.roll,player.pitch,player.speed);for(let e of enemies){if(e.dead)continue;drawJet(model(e.pos,e.yaw,e.pitch,e.roll,1.7),e.enemyType==='ARMOUR',100,2,e.roll,e.pitch,140,true);if(!isRef){let tail=forward(e.yaw,e.pitch);for(let j=0;j<5;j++)draw(bulletMesh,model(add(e.pos,mul(tail,-(23+j*8))),e.yaw,e.pitch,0,.35-j*.045));}}if(!isRef){for(let b of bullets)draw(b.enemy?enemyTraceMesh:bulletMesh,model(b.pos,Math.atan2(-b.vel[0],-b.vel[2]),Math.asin(norm(b.vel)[1])));for(let m of missiles)draw(bulletMesh,model(m.pos,Math.atan2(-m.vel[0],-m.vel[2]),Math.asin(norm(m.vel)[1]),0,1.8));for(let p of debris)draw(debrisMesh,model(p.pos,p.rot[0],p.rot[1],p.rot[2],p.scale*.55));drawParticles(eye,target);}}
+function drawScene(eye,target,isRef){let v=look(eye,target);skyDraw(eye,target);use(scene);i1(scene,'woodlandTex',13);bindTex(13,woodlandTex);i1(scene,'jetMarkTex',12);bindTex(12,jetMarkTex);m4(scene,'view',v);m4(scene,'proj',proj);m4(scene,'refVP',refVP);v3(scene,'eye',eye);f1(scene,'time',environmentTime());i1(scene,'environmentHigh',quality==='high'?1:0);i1(scene,'weatherTex',11);bindTex(11,weatherTex);i1(scene,'reflectionPass',isRef?1:0);m4(scene,'shadowNearVP',shadowMaps[0].vp);m4(scene,'shadowFarVP',shadowMaps[1].vp);v2(scene,'shadowTexel',[1/shadowMaps[0].size,1/shadowMaps[1].size]);i1(scene,'shadowsOn',shadowsEnabled?1:0);i1(scene,'shadowNearTex',5);i1(scene,'shadowFarTex',6);bindTex(5,shadowMaps[0].tex);bindTex(6,shadowMaps[1].tex);i1(scene,'streetTex',10);bindTex(10,streetTex);i1(scene,'windowsTex',0);i1(scene,'reflectTex',1);i1(scene,'materialTex',3);i1(scene,'materialReady',materialReady?1:0);i1(scene,'stationTex',7);bindTex(7,stationTex);i1(scene,'hyattTex',8);bindTex(8,hyattTex);i1(scene,'districtTex',9);bindTex(9,districtTex);i1(scene,'facadeTex',4);i1(scene,'facadeReady',facadeReady?1:0);bindTex(4,facadeTex);bindTex(3,materialTex);bindTex(0,winTex);bindTex(1,isRef?winTex:refTex);draw(worldMesh,I);for(let c of marketDetailChunks){let range=quality==='high'?650:320;if(Math.hypot(eye[0]-c.x,eye[2]-c.z)<range&&Math.abs(eye[1])<260)draw(c.mesh,I);}if(!isRef){draw(wetMesh,I);draw(quality==='high'?waterMesh:waterLiteMesh,I)}drawHarbourTraffic(isRef);if(mode==='play'&&supplyCooldown<=0)draw(supplyMesh,model(supplyPoint,0,0,time*.12));if(mode==='intro'){let u=clamp(introAge/INTRO_LENGTH,0,1);drawJet(model(introPosition(),0,mix(.12,0,u),-.05),aircraftType==='viper',100,6,0,.12,185);}else if(mode==='menu'){drawJet(model([40,155,500],-.2,-.02,-.12,2),aircraftType==='viper',100,6,0,0,115);}else if(mode==='study'&&studyView===50){drawJet(model([0,300,0]),aircraftType==='viper',player.hp,player.missiles,Math.sin(time)*.7,Math.sin(time*.7)*.3,150);}else if(mode!=='study'){if((camMode!=='cockpit'||mode==='crash'||mode==='end')&&!(crash&&crash.grounded))drawJet(model(player.pos,player.yaw,player.pitch,player.roll),aircraftType==='viper',player.hp,player.missiles,player.roll,player.pitch,player.speed);for(let e of enemies){if(e.dead)continue;drawJet(model(e.pos,e.yaw,e.pitch,e.roll,1.7),e.enemyType==='ARMOUR',100,2,e.roll,e.pitch,140,true);if(!isRef){let tail=forward(e.yaw,e.pitch);for(let j=0;j<5;j++)draw(bulletMesh,model(add(e.pos,mul(tail,-(23+j*8))),e.yaw,e.pitch,0,.35-j*.045));}}if(!isRef){for(let b of bullets)draw(b.enemy?enemyTraceMesh:bulletMesh,model(b.pos,Math.atan2(-b.vel[0],-b.vel[2]),Math.asin(norm(b.vel)[1])));for(let m of missiles)draw(bulletMesh,model(m.pos,Math.atan2(-m.vel[0],-m.vel[2]),Math.asin(norm(m.vel)[1]),0,1.8));for(let p of debris)draw(debrisMesh,model(p.pos,p.rot[0],p.rot[1],p.rot[2],p.scale*.55));drawParticles(eye,target);}}
 }
 function project(p){let v=mm(proj,view),x=p[0],y=p[1],z=p[2],w=v[3]*x+v[7]*y+v[11]*z+v[15],aw=Math.max(1,Math.abs(w));return[(v[0]*x+v[4]*y+v[8]*z+v[12])/aw*.5+.5,.5-(v[1]*x+v[5]*y+v[9]*z+v[13])/aw*.5,w];}
 // Bearings use the aircraft's own heading rather than the camera projection.

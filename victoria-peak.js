@@ -54,10 +54,11 @@ globalThis.VictoriaPeak=(()=>{
  // Sample the same diagonal and grid spacing as the rendered island mesh.
  function ground(x,z){
   if(z>=-1750||z< -4270||Math.abs(x)>6500)return 0;
-  const west=Math.floor(x/65)*65,north=-1750-Math.floor((-1750-z)/70)*70;
-  const u=(x-west)/65,v=(north-z)/70,a=height(west,north),c=height(west+65,north-70);
-  return u>=v?a*(1-u)+height(west+65,north)*(u-v)+c*v:
-   a*(1-v)+height(west,north-70)*(v-u)+c*u;
+  const w=x>=-1950&&x< -195?32.5:65,d=z<=-1750&&z> -2870?35:70;
+  const west=Math.floor(x/w)*w,north=-1750-Math.floor((-1750-z)/d)*d;
+  const u=(x-west)/w,v=(north-z)/d,a=height(west,north),c=height(west+w,north-d);
+  return u>=v?a*(1-u)+height(west+w,north)*(u-v)+c*v:
+   a*(1-v)+height(west,north-d)*(v-u)+c*u;
  }
  // Upper terminus to the lower hillside. The passing loop and both trains
  // sample the same plan alignment. Distances include the rise between sleepers.
@@ -157,13 +158,42 @@ globalThis.VictoriaPeak=(()=>{
    rod([x-38,429.25,z+side*18],[x+38,429.25,z+side*18],.12,stone);
    for(let xx=-36;xx<=36;xx+=6)rod([x+xx,428,z+side*18],[x+xx,429.3,z+side*18],.1,stone);
   }
+  for(const side of [-1,1]){
+   for(let j=-2;j<=2;j++)box(x+side*20.06,399,z+j*5.4,.36,11,.25,stone,steel);
+   box(x+side*20.18,405.4,z,.48,.32,28,stone,steel);
+   for(const y of [411,415,419])
+    box(x+side*6,y,z,17,.55,34,[.37,.43,.42],mat);
+  }
   landmark('凌霄閣 · 摩天台428',[x,430,z],32);
+  // Deep glazed bays beneath the bowl, with silver cladding joints and a
+  // recessed entrance visible from the uphill terminus and viewing camera.
+  for(const side of [-1,1]){
+   for(let bay=-4;bay<=4;bay++)box(x+bay*4.7,399,z+side*14,.28,12,.65,stone,steel);
+   for(const y of [403.4,407.5])box(x,y,z+side*14.2,40,.32,.4,stone,steel);
+   for(let j=-7;j<=7;j++){
+    const dx=j*4.75,lower=410+14*(dx/38)**2;
+    box(x+dx,lower+.4,z+side*18.11,.09,426.3-lower,.11,[.36,.39,.38],steel);
+    if(Math.abs(j)<7){
+     box(x+dx,422.4,z+side*18.19,4.44,2.62,.12,[.15,.24,.25],steel);
+     box(x+dx,425.05,z+side*18.30,4.7,.16,.42,stone,steel);
+    }
+   }
+  }
   // The Galleria is the lower neighbour on the south side of the plaza.
   box(x,395,z-53,74,10,34,[.48,.42,.34],mat);
   box(x-5,405,z-54,56,4,27,blue,steel);
   box(x-5,409,z-54,60,.8,30,[.32,.39,.30],mat);
   box(x,396,z-27,75,.22,15,stone,mat);
   bounds(x,z-53,74,14,34,395);
+  // Glazed entrance under a projecting canopy faces the public plaza.
+  for(let j=-4;j<=4;j++){
+   const xx=x+j*7.5;
+   box(xx,397,z-35.85,6.75,6.6,.25,[.10,.17,.18],steel);
+   box(xx,397,z-35.65,.18,6.6,.2,stone,mat);
+  }
+  box(x,402,z-33.1,39,.65,7,[.38,.40,.36],steel);
+  for(const dx of [-16,0,16])box(x+dx,396.2,z-30.3,.38,5.8,.38,stone,mat);
+  for(let j=0;j<4;j++)box(x-24+j*12,409.85,z-54,9,.35,6,[.23,.29,.23],mat);
   // Short uphill tram approach. The rails share the terrain sampler with the paths.
   function path(points,width,lift,col){
    for(let i=1;i<points.length;i++){
@@ -219,18 +249,45 @@ globalThis.VictoriaPeak=(()=>{
    [-1200,-2200,32,18,8],[-1254,-2180,29,18,9],[-1307,-2154,23,14,4]];
   for(const [hx,hz,w,d,floors] of homes){
    const corners=[-1,1].flatMap(a=>[-1,1].map(b=>ground(hx+a*(w/2+2),hz+b*(d/2+2))));
-   const base=Math.max(...corners)+.6,bottom=Math.min(...corners)-.45,tall=floors>=5;
-   box(hx,bottom,hz,w+4,base-bottom,d+4,[.39,.38,.33],mat);
-   const h=floors*3.15,wall=tall?[.63,.60,.50]:[.53,.46,.38];
-   box(hx,base,hz,w,h,d,wall,[.76,.08,0,6]);
-   bounds(hx,hz,w+4,h+base-bottom,d+4,bottom);
+   const bottom=Math.min(...corners)-.45,tall=floors>=5;
+   const base=ground(hx,hz)+1.1;
+   const h=floors*3.15,wall=tall?[.58,.55,.47]:[.59,.49,.40];
+   // Sink each terrace into the slope. A lower planted ledge softens the
+   // downhill retaining face instead of exposing a single tall blank plinth.
+   box(hx,bottom,hz,w+2,base-bottom,d+2,[.38,.36,.30],mat);
+   const ledgeZ=hz+d/2+2.6,ledgeTop=(base+bottom)*.5;
+   box(hx,bottom-.4,ledgeZ,w+3,ledgeTop-bottom+.4,3.4,[.37,.37,.31],mat);
+   box(hx,ledgeTop,ledgeZ,w+2,.55,3,[.19,.26,.14],mat);
+   bounds(hx,hz,w+2,h+base-bottom,d+2,bottom);
+   const bays=tall?3:2;
    for(let f=0;f<floors;f++){
-    const y=base+f*3.15+.4;
-    box(hx,y+.32,hz+d/2+.12,w*.78,1.9,.24,blue,steel);
-    box(hx,y,hz+d/2+.60,w*.86,.34,1.75,stone,mat);
+    const y=base+f*3.15,inset=f===floors-1?(tall?1.4:2.1):0;
+    const width=w-2*inset,depth=d-2*inset,front=hz+depth/2;
+    box(hx,y,hz,width,3.15,depth,wall,mat);
+    for(let j=0;j<bays;j++){
+     const bayWidth=width/bays,cx=hx-width/2+(j+.5)*bayWidth;
+     box(cx,y+.65,front+.06,bayWidth*.78,2.12,.14,[.145,.20,.205],steel);
+     box(cx,y+.65,front+.16,.14,2.12,.16,stone,mat);
+     const balcony=tall||f===0;
+     if(balcony){
+      box(cx,y+.12,front+.72,bayWidth*.85,.26,1.6,stone,mat);
+      box(cx,y+.38,front+1.45,bayWidth*.85,.68,.15,[.32,.41,.38],steel);
+     }
+    }
+    for(const side of [-1,1])for(const dz of [-.23,.23]){
+     box(hx+side*(width/2+.06),y+.83,hz+depth*dz,.14,1.65,depth*.24,[.18,.24,.24],steel);
+    }
    }
-   box(hx,base+h,hz,w+1,.45,d+1,stone,mat);
-   box(hx-w*.15,base+h+.45,hz,w*.46,tall?2.6:1.3,d*.55,[.31,.34,.30],mat);
+   if(tall){
+    box(hx,base+h,hz,w-1.8,.38,d-1.8,stone,mat);
+    box(hx-w*.16,base+h+.38,hz,w*.30,2.3,d*.36,[.36,.37,.33],mat);
+   }else{
+    const y=base+h,L=w/2-1.25,D=d/2-1.25,ridge=L-D*.64;
+    const a=[hx-L,y,hz-D],b=[hx+L,y,hz-D],c=[hx+L,y,hz+D],k=[hx-L,y,hz+D];
+    const l=[hx-ridge,y+2.2,hz],r=[hx+ridge,y+2.2,hz],tile=[.29,.23,.19];
+    world.quad(a,l,r,b,tile,mat);world.quad(c,r,l,k,tile,mat);
+    world.tri(k,l,a,tile,mat);world.tri(b,r,c,tile,mat);
+   }
    path([[hx,hz-d/2-2],[hx+8,hz-d/2-6],[hx+12,hz-d/2-10]],3.4,.38,stone);
   }
   for(const row of [homes.slice(0,5),homes.slice(5,10),homes.slice(10)])
@@ -241,9 +298,25 @@ globalThis.VictoriaPeak=(()=>{
    if(Math.hypot((xx-x)/148,(zz-z)/178)<1||
       homes.some(([hx,hz,w,d])=>Math.abs(xx-hx)<w/2+10&&Math.abs(zz-hz)<d/2+12)||
       track.some(p=>Math.abs(xx-p.x)<12&&Math.abs(zz-p.z)<12))continue;
-   const y=ground(xx,zz),r=3+5*((i*.73205)%1),c=[.055+(i%3)*.009,.135+(i%7)*.009,.087];
-   const ring=j=>[xx+r*Math.cos(j*Math.PI/3),y+2,zz+r*Math.sin(j*Math.PI/3)];
-   for(let j=0;j<6;j++)world.tri(ring(j),[xx+.8,y+r+3,zz],ring(j+1),c,mat);
+   const y=ground(xx,zz),radius=3+5*((i*.73205)%1);
+   // Rounded broadleaf crowns with interpolated normals. Two offset lobes
+   // share a palette but break the repetitive pointed silhouette on the ridge.
+   for(let lobe=0;lobe<2;lobe++){
+    const r=radius*(lobe?.68:1),cx=xx+lobe*r*Math.cos(i),cz=zz+lobe*r*Math.sin(i);
+    const cy=y+radius*.58+lobe*r*.32;
+    const point=(row,j)=>{
+     const lat=-Math.PI/2+Math.PI*row/5,lon=(j%9)*Math.PI*2/9+i;
+     const nx=Math.cos(lat)*Math.cos(lon),ny=Math.sin(lat),nz=Math.cos(lat)*Math.sin(lon);
+     const shape=1+.09*Math.sin(3*lon+i)*Math.cos(lat);
+     return [cx+r*nx*shape,cy+r*.79*ny,cz+r*nz*shape,nx,ny,nz,0,0,
+      .08,.15+(i%5)*.006,.073,.95,.02,0,22];
+    };
+    for(let row=0;row<5;row++)for(let j=0;j<9;j++){
+     const a=point(row,j),b=point(row,j+1),c=point(row+1,j+1),d=point(row+1,j);
+     if(row>0)world.a.push(...a,...d,...b);
+     if(row<4)world.a.push(...b,...d,...c);
+    }
+   }
   }
  }
  return {height,ground,build,carriage,tramState};
