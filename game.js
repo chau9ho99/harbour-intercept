@@ -384,7 +384,7 @@ for(let x=-1500;x<=1900;x+=200){let z=shoreline(x);for(let dx of [-.55,.55])worl
 // Dense urban blocks: shorter waterfront frontage and tall, varied buildings behind it.
 const marketCorridor={x0:-1730,x1:-950,z0:-1060,z1:-920,roadZ:-980};
 function inMarketCorridor(x,z,w=0,d=0){return x+w/2>marketCorridor.x0&&x-w/2<marketCorridor.x1&&z+d/2>marketCorridor.z0&&z-d/2<marketCorridor.z1;}
-const reserved=[[-1340,-990,780,140],[-1200,-840,150,115],[-1385,-1110,125,150],[-1230,-1100,100,150],[-1450,-805,300,160],[-2030,-1100,560,430],[-1650,-900,130,100],[-3250,-1500,240,200],[1280,-890,380,220],[1490,-875,150,130],[1150,-950,145,190],[1600,-1050,140,160],[1790,-920,120,140],[1555,-495,160,120],[650,-910,250,180],[-620,-765,35,35],[-330,-775,35,35],[420,-1235,40,40],[-1100,-1300,160,160],[365,-1330,180,160],[510,-1130,105,100],[-800,-940,480,360],[-400,-1050,150,150],[-690,-920,200,240],[160,-1180,160,200],[-20,-1100,160,160],[-310,-850,130,130],[-485,-850,170,180],[80,-1340,100,100],[1440,-1020,190,200],[1370,-650,400,340],[-220,-640,130,100],[-1360,1230,190,220]];
+const reserved=[[-1340,-990,780,140],[-1200,-840,150,115],[-1385,-1110,125,150],[-1230,-1100,100,150],[-1450,-805,300,160],[-2030,-1100,560,430],[-1650,-900,130,100],[-3250,-1500,240,200],[1280,-890,380,220],[1490,-875,150,130],[1150,-950,145,190],[1600,-1050,140,160],[1790,-920,120,140],[1555,-495,160,120],[650,-910,250,180],[-620,-765,35,35],[-330,-775,35,35],[420,-1235,40,40],[-1100,-1300,160,160],[365,-1330,180,160],[510,-1130,105,100],[-800,-940,480,360],[-400,-1050,150,150],[-690,-920,200,240],[160,-1180,160,200],[-20,-1100,160,160],[-310,-850,130,130],[-485,-850,170,180],[80,-1340,100,100],[1440,-1020,190,200],[1370,-650,400,340],[-220,-640,130,100],[-1360,1230,190,220],[-1340,1099,435,85]];
 function free(x,z,w,d){return !reserved.some(r=>Math.abs(x-r[0])<(w+r[2])/2+25&&Math.abs(z-r[1])<(d+r[3])/2+25);}
 // Canvas-made bilingual shop and route signs; no flat photographic backdrop.
 let streetCanvas=document.createElement('canvas');streetCanvas.width=1024;streetCanvas.height=1152;let sc=streetCanvas.getContext('2d');
@@ -457,6 +457,55 @@ function westernParcel(x,z,w,d,row,col){
  // Footway ties the whole parcel together instead of isolated paving squares.
  world.box(x,8.08,z+d/2+4,w+2,.25,7,[.30,.29,.25],CONCRETE);
 }
+// The view from the Peak reads in layers: narrow residential shafts over
+// street-front podiums, then the taller office landmarks on the waterfront.
+function midLevelsParcel(x,z,w,d,row,col){
+ const mixKey=col*17+row*31, podiumH=8+(mixKey%4)*2, deck=8+podiumH;
+ const facade=[.78,.08,0,7], window=[.30,.36,0,0], tile=[.48,.47,.40];
+ const palette=[[.52,.50,.43],[.44,.46,.43],[.58,.52,.44],[.38,.43,.44],[.49,.44,.39]];
+ world.box(x,8,z,w,podiumH,d,tile,CONCRETE);bounds(x,z,w,podiumH,d,8);
+ world.box(x,deck,z,w-2,.28,d-2,[.28,.30,.25],CONCRETE);
+ world.box(x,8.08,z+d/2+2,w,.16,4,[.29,.29,.25],CONCRETE);
+ world.box(x,13.2,z+d/2+1.1,w,.38,2.5,tile,CONCRETE);
+ // Two planted terraces leave glimpses of greenery between the upper floors.
+ for(const sign of [-1,1]){
+  world.box(x+sign*w*.35,deck+.28,z+sign*d*.34,w*.21,.7,d*.18,[.16,.245,.15],CONCRETE);
+ }
+ for(let dx=-w/2+9;dx<w/2-4;dx+=16){
+  world.box(x+dx,8.5,z+d/2+.12,12,4.2,.28,[.105,.14,.15],window);
+  shopSign(world,x+dx,12.8,z+d/2+.35,11,1.35,(col+row)%4);
+ }
+ const count=mixKey%4===0?3:2,base=deck+.28;
+ for(let i=0;i<count;i++){
+  const key=mixKey+i*23,old=(key%5===0)||(count===3&&i===1);
+  const tx=x+w*((i+.5)/count-.5),tz=z+d*((key%5)-2)*.056;
+  const width=w/count*(old?.79:.56+.055*(key%3)),depth=d*(old?.38:.24+.045*(key%4));
+  const floors=old?8+key%9:21+key%24+(row>=5?5:0),h=floors*3.15;
+  const colour=palette[key%palette.length];
+  const upper=key%3===1?4:0,shaft=h-upper*3.15;
+  world.box(tx,base,tz,width,shaft,depth,colour,facade);
+  if(shaft<=20)bounds(tx,tz,width,shaft,depth,base);
+  if(upper){
+   world.box(tx+width*.06,base+shaft,tz,width*.82,upper*3.15,depth*.83,colour,facade);
+   bounds(tx+width*.06,tz,width*.82,upper*3.15,depth*.83,base+shaft);
+  }
+  // Two projecting stacks face the hillside; real depth reads at a distance.
+  for(const side of [-1,1]){
+   const bx=tx+side*width*.31,front=tz-depth/2;
+   world.box(bx,base,front-.90,width*.24,shaft,2.25,colour,facade);
+   for(let y=base+3;y<base+shaft-.5;y+=6.3){
+    world.quad([bx-width*.12,y,front-2.04],[bx-width*.12,y+.68,front-2.04],
+     [bx+width*.12,y+.68,front-2.04],[bx+width*.12,y,front-2.04],[.35,.40,.37],window);
+   }
+  }
+  if(!old&&key%2===0){
+   world.box(tx+width*.39,base,tz+depth*.22,width*.18,h+2,depth*.32,[.37,.40,.38],facade);
+  }
+  world.box(tx-width*.14,base+h,tz+depth*.12,width*.34,old?2.3:4.8,depth*.34,[.31,.33,.30],CONCRETE);
+  urbanStats.residential++;
+ }
+ cityDetail.frontages++;urbanStats.detailed++;
+}
 for(let side of [-1,1])for(let row=0;row<10;row++)for(let col=0;col<62;col++){
  let x=-4400+col*142+rand()*27,z=side<0?shoreline(x)-145-row*152:northshore(x)+110+row*150,w=34+rand()*52,d=38+rand()*55;
  if(side<0&&row>=2){x=-4400+col*142;z=shoreline(x)-145-row*152;w=110;d=120;}
@@ -465,6 +514,11 @@ for(let side of [-1,1])for(let row=0;row<10;row++)for(let col=0;col<62;col++){
  let center=Math.exp(-Math.pow((x-100)/1900,2)),h=side<0?40+rand()*60+center*rand()*150:35+rand()*125;if(row>5)h*=.75;if(side<0&&row===0)h=Math.min(h,55+rand()*45);if(side<0&&row===1)h=Math.min(h,90+rand()*85);
  let family=rand(),res=family>.72,stone=family>.4&&!res,mat=res?[.85,.05,0,7]:stone?[.75,.1,0,6]:BUILD;
  let c=res?[.25+rand()*.16,.24+rand()*.13,.22+rand()*.12]:stone?[.25+rand()*.17,.24+rand()*.13,.22+rand()*.10]:[.09+rand()*.12,.15+rand()*.12,.19+rand()*.12];
+ const rooftopBeacon=rand()>.7;
+ if(side<0&&x>=-1750&&x<=900&&row>=3&&row<=7){
+  midLevelsParcel(x,z,w,d,row,col);
+  continue;
+ }
  urbanStats[res?'residential':stone?'stone':'glass']++;
  if(res)h*=.75;
  if(side<0&&x>-1200&&x<600){let focal=Math.max(Math.exp(-Math.pow((x+690)/260,2)),Math.exp(-Math.pow((x-160)/240,2)));if(row===0)h=Math.min(h,50+focal*25);if(row===1)h=Math.min(h,90+focal*50);if(row>2)h=Math.min(h,100+focal*70);}
@@ -543,7 +597,7 @@ for(let side of [-1,1])for(let row=0;row<10;row++)for(let col=0;col<62;col++){
   world.box(x,7,z+d/2-1,w,5,1,[.14,.18,.18],BUILD);
   world.box(x,13.3,z+d/2+1,w+2,.35,3,[.32,.34,.31],CONCRETE);
  }
- if(rand()>.7)world.box(x,h+15,z,1,2,1,[.6,.12,.04],[.4,.1,1,0]);
+ if(rooftopBeacon)world.box(x,h+15,z,1,2,1,[.6,.12,.04],[.4,.1,1,0]);
  if(replaceWest){
   // The replacement geometry adds no further random calls.
   world.a.length=westSnapshot.vertices;collisionBoxes.length=westSnapshot.boxes;
@@ -865,6 +919,30 @@ for(let [x,z,red] of [[1610,-150,1],[1940,-80,0],[1110,110,1]]){let c=red?[.62,.
 const wheelX=-220,wheelZ=-655;for(let j=0;j<64;j++){let a=j*TAU/64,b=(j+1)*TAU/64;world.rod([wheelX+Math.cos(a)*30,40+Math.sin(a)*30,wheelZ],[wheelX+Math.cos(b)*30,40+Math.sin(b)*30,wheelZ],.5,[.6,.55,.4],[.35,.4,.8,0]);if(j%2===0){world.rod([wheelX,40,wheelZ],[wheelX+Math.cos(a)*30,40+Math.sin(a)*30,wheelZ],.15,[.6,.56,.45]);world.box(wheelX+Math.cos(a)*30,38+Math.sin(a)*30,wheelZ,2,3,2,[.55,.65,.62],[.25,.6,.25,0]);}}world.rod([wheelX-14,8,wheelZ-8],[wheelX,40,wheelZ],1,[.45,.45,.4]);world.rod([wheelX+14,8,wheelZ+8],[wheelX,40,wheelZ],1,[.45,.45,.4]);
 // ICC and the West Kowloon shoreline across the harbour.
 tower(-1360,1230,[[7,55,48],[420,53,46],[467,46,41],[490,42,37]],'rounded',[.16,.24,.29],16);landmark('ICC 環球貿易廣場',[-1360,492,1230],484);
+// Union Square on the far bank: a linked three-tower slab and the Arch's
+// high bridge give the compressed station precinct a silhouette beside ICC.
+{
+ const zinc=[.42,.43,.39],residential=[.71,.12,0,7],glazing=[.16,.24,.25];
+ world.box(-1340,8,1099,435,14,85,[.39,.40,.36],CONCRETE);
+ bounds(-1340,1099,435,14,85,8);
+ for(let i=0;i<3;i++){
+  const x=-1490+i*40;
+  bevelBlock(x,1095,36,42,22,238,glazing,residential,.13);
+  world.box(x,260,1095,28,4,33,zinc,CONCRETE);
+  if(i<2)for(const [y,h] of [[22,52],[92,71],[183,65]]){
+   world.box(x+20,y,1096,6,h,29,[.21,.28,.27],residential);bounds(x+20,1096,6,h,29,y);
+  }
+ }
+ landmark('君臨天下',[-1450,267,1095],255);
+ for(const sign of [-1,1]){
+  const x=-1187+sign*29;
+  bevelBlock(x,1106,28,36,22,201,[.43,.35,.29],residential,.10);
+  world.box(x+sign*11,22,1106,7,175,39,zinc,residential);
+ }
+ bevelBlock(-1187,1106,84,34,208,24,[.29,.27,.24],BUILD,.06);
+ world.box(-1187,232,1106,75,6,29,zinc,CONCRETE);
+ landmark('凱旋門',[-1187,240,1106],230);
+}
 // V56: replace the old Tsim Sha Tsui placeholders with an authored waterfront.
 const tstWaterfront=HarbourTST.build({world,northshore,landmark,bounds});
 // Detailed Central waterfront corridor: roads sit between the towers and promenade.
