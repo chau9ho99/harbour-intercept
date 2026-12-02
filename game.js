@@ -101,7 +101,9 @@ if(type>.5&&type<2.5&&abs(N.y)<.5){
  if(type>1.5)pane=1.-smoothstep(.25,.25+max(aa.x,aa.y),length(cell-.5));
  float fade=smoothstep(.35,1.4,max(aa.x,aa.y));pane=mix(pane,.72,fade);glass=pane;
  vec3 texel=facadeReady?pow(texture(facadeTex,grid/vec2(8.,7.)).rgb,vec3(2.2)):vec3(.18,.25,.29);
- vec3 glazing=mix(col*.42,texel,.6)*mix(.86,1.14,rnd);
+ // Keep the atlas variation while letting the specified glass carry its tint.
+ float paneLight=dot(texel,vec3(.2126,.7152,.0722));
+ vec3 glazing=(col*(.43+.70*paneLight)+texel*.18)*mix(.86,1.14,rnd);
  glazing*=mix(vec3(.86,.95,1.04),vec3(1.04,1.,.91),buildingTone);
  float blind=step(.68,rnd)*(1.-smoothstep(.32,.38,cell.y));
  glazing=mix(glazing,vec3(.16,.175,.17),blind*.38*(1.-fade));
@@ -239,6 +241,10 @@ if(glass>.0){
  vec3 oppositeBank=vec3(.035,.055,.073)+vec3(.055,.055,.04)*pow(max(0.,sin(az*800.)*sin(R.y*900.)),14.);
  environment=mix(environment,oppositeBank,silhouette*.68);
  float fres=.08+.92*pow(1.-nv,5.);
+ if(type>.5&&type<1.5){
+  vec3 tint=col/max(.05,max(col.r,max(col.g,col.b)));
+  environment*=mix(vec3(1.),tint,.36*(1.-fres));
+ }
  color=mix(color,environment,glass*(.32+fres*.57));
 }else color+=environment*mix(.06,.4,metal)*(1.-rough*.5);color+=base*em*2.1;if(type>.5&&type<2.5&&abs(N.y)<.5)color+=vec3(1.3,.63,.2)*em;
 if(water>.5||wet>.5){
@@ -462,7 +468,12 @@ function westernParcel(x,z,w,d,row,col){
 function midLevelsParcel(x,z,w,d,row,col){
  const mixKey=col*17+row*31, podiumH=8+(mixKey%4)*2, deck=8+podiumH;
  const facade=[.78,.08,0,7], window=[.30,.36,0,0], tile=[.48,.47,.40];
- const palette=[[.52,.50,.43],[.44,.46,.43],[.58,.52,.44],[.38,.43,.44],[.49,.44,.39]];
+ // Wall tile and the deeper paint on the projecting stacks are paired per tower.
+ const palette=[
+  [[.76,.56,.32],[.50,.32,.16]],[[.43,.66,.56],[.19,.39,.32]],
+  [[.73,.44,.39],[.46,.24,.22]],[[.42,.58,.72],[.20,.32,.48]],
+  [[.71,.67,.57],[.46,.41,.32]],[[.61,.55,.65],[.37,.30,.43]]
+ ];
  world.box(x,8,z,w,podiumH,d,tile,CONCRETE);bounds(x,z,w,podiumH,d,8);
  world.box(x,deck,z,w-2,.28,d-2,[.28,.30,.25],CONCRETE);
  world.box(x,8.08,z+d/2+2,w,.16,4,[.29,.29,.25],CONCRETE);
@@ -481,7 +492,7 @@ function midLevelsParcel(x,z,w,d,row,col){
   const tx=x+w*((i+.5)/count-.5),tz=z+d*((key%5)-2)*.056;
   const width=w/count*(old?.79:.56+.055*(key%3)),depth=d*(old?.38:.24+.045*(key%4));
   const floors=old?8+key%9:21+key%24+(row>=5?5:0),h=floors*3.15;
-  const colour=palette[key%palette.length];
+  const [colour,accent]=palette[key%palette.length];
   const upper=key%3===1?4:0,shaft=h-upper*3.15;
   world.box(tx,base,tz,width,shaft,depth,colour,facade);
   if(shaft<=20)bounds(tx,tz,width,shaft,depth,base);
@@ -492,20 +503,25 @@ function midLevelsParcel(x,z,w,d,row,col){
   // Two projecting stacks face the hillside; real depth reads at a distance.
   for(const side of [-1,1]){
    const bx=tx+side*width*.31,front=tz-depth/2;
-   world.box(bx,base,front-.90,width*.24,shaft,2.25,colour,facade);
+   world.box(bx,base,front-.90,width*.24,shaft,2.25,accent,facade);
    for(let y=base+3;y<base+shaft-.5;y+=6.3){
     world.quad([bx-width*.12,y,front-2.04],[bx-width*.12,y+.68,front-2.04],
      [bx+width*.12,y+.68,front-2.04],[bx+width*.12,y,front-2.04],[.35,.40,.37],window);
    }
   }
   if(!old&&key%2===0){
-   world.box(tx+width*.39,base,tz+depth*.22,width*.18,h+2,depth*.32,[.37,.40,.38],facade);
+   world.box(tx+width*.39,base,tz+depth*.22,width*.18,h+2,depth*.32,accent,facade);
   }
   world.box(tx-width*.14,base+h,tz+depth*.12,width*.34,old?2.3:4.8,depth*.34,[.31,.33,.30],CONCRETE);
   urbanStats.residential++;
  }
  cityDetail.frontages++;urbanStats.detailed++;
 }
+const cityPaint={
+ residential:[[.64,.43,.35],[.44,.58,.48],[.64,.57,.40],[.45,.53,.62],[.61,.47,.51],[.56,.54,.47]],
+ stone:[[.61,.55,.42],[.52,.36,.27],[.48,.51,.52],[.66,.58,.48]],
+ glass:[[.095,.27,.36],[.10,.31,.26],[.27,.20,.135],[.18,.23,.34],[.25,.32,.34]]
+};
 for(let side of [-1,1])for(let row=0;row<10;row++)for(let col=0;col<62;col++){
  let x=-4400+col*142+rand()*27,z=side<0?shoreline(x)-145-row*152:northshore(x)+110+row*150,w=34+rand()*52,d=38+rand()*55;
  if(side<0&&row>=2){x=-4400+col*142;z=shoreline(x)-145-row*152;w=110;d=120;}
@@ -513,7 +529,10 @@ for(let side of [-1,1])for(let row=0;row<10;row++)for(let col=0;col<62;col++){
  if((side>0&&HarbourTST.reserved(x,z,w,d))||!free(x,z,w,d)||(side>0&&Math.abs(x)<180&&z<1400)||(side<0&&Math.max(hill(x-w/2,z-d/2),hill(x+w/2,z-d/2),hill(x,z))>8.1))continue;
  let center=Math.exp(-Math.pow((x-100)/1900,2)),h=side<0?40+rand()*60+center*rand()*150:35+rand()*125;if(row>5)h*=.75;if(side<0&&row===0)h=Math.min(h,55+rand()*45);if(side<0&&row===1)h=Math.min(h,90+rand()*85);
  let family=rand(),res=family>.72,stone=family>.4&&!res,mat=res?[.85,.05,0,7]:stone?[.75,.1,0,6]:BUILD;
- let c=res?[.25+rand()*.16,.24+rand()*.13,.22+rand()*.12]:stone?[.25+rand()*.17,.24+rand()*.13,.22+rand()*.10]:[.09+rand()*.12,.15+rand()*.12,.19+rand()*.12];
+ const finishes=res?cityPaint.residential:stone?cityPaint.stone:cityPaint.glass;
+ const finish=finishes[Math.floor(rand()*finishes.length)];
+ const exposure=.86+.21*rand(),warmth=(rand()-.5)*.055;
+ let c=[finish[0]*(exposure+warmth),finish[1]*exposure,finish[2]*(exposure-warmth)];
  const rooftopBeacon=rand()>.7;
  if(side<0&&x>=-1750&&x<=900&&row>=3&&row<=7){
   midLevelsParcel(x,z,w,d,row,col);
@@ -922,7 +941,7 @@ tower(-1360,1230,[[7,55,48],[420,53,46],[467,46,41],[490,42,37]],'rounded',[.16,
 // Union Square on the far bank: a linked three-tower slab and the Arch's
 // high bridge give the compressed station precinct a silhouette beside ICC.
 {
- const zinc=[.42,.43,.39],residential=[.71,.12,0,7],glazing=[.16,.24,.25];
+ const zinc=[.42,.43,.39],residential=[.71,.12,0,7],glazing=[.13,.32,.31];
  world.box(-1340,8,1099,435,14,85,[.39,.40,.36],CONCRETE);
  bounds(-1340,1099,435,14,85,8);
  for(let i=0;i<3;i++){
@@ -936,10 +955,10 @@ tower(-1360,1230,[[7,55,48],[420,53,46],[467,46,41],[490,42,37]],'rounded',[.16,
  landmark('君臨天下',[-1450,267,1095],255);
  for(const sign of [-1,1]){
   const x=-1187+sign*29;
-  bevelBlock(x,1106,28,36,22,201,[.43,.35,.29],residential,.10);
+  bevelBlock(x,1106,28,36,22,201,[.53,.33,.21],residential,.10);
   world.box(x+sign*11,22,1106,7,175,39,zinc,residential);
  }
- bevelBlock(-1187,1106,84,34,208,24,[.29,.27,.24],BUILD,.06);
+ bevelBlock(-1187,1106,84,34,208,24,[.37,.24,.15],BUILD,.06);
  world.box(-1187,232,1106,75,6,29,zinc,CONCRETE);
  landmark('凱旋門',[-1187,240,1106],230);
 }

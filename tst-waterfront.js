@@ -331,7 +331,7 @@ globalThis.HarbourTST={
  // Parcel groups share party walls and shop podiums. The short access lanes
  // and different rooflines remain visible from a low pass over the waterfront.
  const lots=[[310,491],[528,800],[841,950],[990,1190],[1207,1390]];
- const walls=[[.46,.42,.35],[.34,.36,.33],[.47,.39,.33],[.37,.38,.39]];
+ const walls=[[.66,.51,.35],[.36,.50,.43],[.60,.38,.30],[.38,.48,.58],[.65,.61,.49],[.55,.42,.46]];
  let parcel=0;
  for(const [south,north] of [[1410,1490],[1520,1608],[1640,1740]]){
   for(const [west,east] of lots){
@@ -343,7 +343,7 @@ globalThis.HarbourTST={
     const x=left+width/2, base=14, tall=parcel%7===2;
     const inset=tall?6:1.5, buildingDepth=depth-12-(parcel%3)*4;
     const height=tall?71+(parcel%4)*9:21+(parcel*11%31);
-    const colour=walls[parcel%4];
+    const colour=walls[(parcel+Math.floor(parcel/5))%walls.length];
     box(x,8.67,mid,width,base-8.67,depth-6,colour,masonry);
     const upperWidth=width-2*inset, facadeMat=[.76,.08,0,6];
     const stepped=tall||parcel%5===0, lowerHeight=stepped?height*.71:height;

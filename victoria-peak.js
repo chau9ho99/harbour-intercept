@@ -247,11 +247,12 @@ globalThis.VictoriaPeak=(()=>{
    [-968,-2360,28,16,5],[-923,-2352,31,18,7],[-865,-2340,20,14,3],
    [-810,-2322,34,17,8],[-757,-2308,23,14,3],
    [-1200,-2200,32,18,8],[-1254,-2180,29,18,9],[-1307,-2154,23,14,4]];
-  for(const [hx,hz,w,d,floors] of homes){
+  const finishes=[[.67,.57,.40],[.48,.58,.51],[.66,.45,.35],[.56,.59,.62]];
+  for(const [index,[hx,hz,w,d,floors]] of homes.entries()){
    const corners=[-1,1].flatMap(a=>[-1,1].map(b=>ground(hx+a*(w/2+2),hz+b*(d/2+2))));
    const bottom=Math.min(...corners)-.45,tall=floors>=5;
    const base=ground(hx,hz)+1.1;
-   const h=floors*3.15,wall=tall?[.58,.55,.47]:[.59,.49,.40];
+   const h=floors*3.15,wall=finishes[index%finishes.length];
    // Sink each terrace into the slope. A lower planted ledge softens the
    // downhill retaining face instead of exposing a single tall blank plinth.
    box(hx,bottom,hz,w+2,base-bottom,d+2,[.38,.36,.30],mat);
