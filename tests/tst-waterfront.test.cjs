@@ -11,12 +11,12 @@ test('geometry is finite and bounded; dome normals face outwards',()=>{
  let dome=0;for(let i=0;i<a.length;i+=15){const [x,y,z,nx,ny,nz]=a.slice(i,i+6);if(y>15&&y<41.5&&Math.hypot(x-807,z-1122)<28.01&&z>1094&&z<1150){const dot=(x-807)*nx+(y-11.8)*ny+(z-1122)*nz;if(Math.abs(Math.hypot(x-807,y-11.8,z-1122)-19.04)<.01){assert.ok(dot>0);dome++;}}}assert.ok(dome>300);
 });
 test('cultural roof collision covers each strip and Clock Tower is solid',()=>{assert.equal(bounds.filter(b=>Math.abs(b.y-17.76)<.001).length,48);assert.ok(bounds.some(b=>b.x===432&&b.z===1005&&b.h===36.6));assert.ok(bounds.some(b=>b.x===807&&Math.abs(b.h-19.04)<.001))});
-test('authored waterfront reserve excludes generic buildings and roads',()=>{assert.ok(context.HarbourTST.reserved(652,1190));assert.ok(!context.HarbourTST.reserved(-600,-900));assert.ok(!context.HarbourTST.reserved(2000,1400))});
+test('authored waterfront reserve excludes generic buildings and roads',()=>{assert.ok(context.HarbourTST.reserved(652,1190));assert.ok(!context.HarbourTST.reserved(-600,-900));assert.ok(context.HarbourTST.reserved(2000,1400));assert.ok(!context.HarbourTST.reserved(2700,1400))});
 test('study camera names, view indices and buttons stay aligned',()=>{
  const start=s.indexOf('let views=')+'let views='.length,end=s.indexOf(';if(studyView===50)',start);
  const views=vm.runInNewContext(s.slice(start,end),{streetSamples:[[0,0,0,0]],shoreline:()=>-630});
- assert.equal(views.length,71);assert.equal(views[50],null);assert.equal(views[51][0][2],670);
- const html=fs.readFileSync('index.html','utf8');for(const id of ['spotBasin','spotFoothills','spotWestKowloon','spotArtPark','spotTramRide','spotPeak','spotTerrace','spotDockside','spotFerryBoat','spotBusTerminus','spot1881','spotInland','spotK11','spotPeninsula','spotTST','spotTSTClock','spotTSTCulture','spotTSTMuseums']){assert.ok(html.includes(`id="${id}"`));assert.ok(s.includes(`['${id}',`))}
+ assert.equal(views.length,72);assert.equal(views[50],null);assert.equal(views[51][0][2],670);
+ const html=fs.readFileSync('index.html','utf8');for(const id of ['spotEast','spotBasin','spotFoothills','spotWestKowloon','spotArtPark','spotTramRide','spotPeak','spotTerrace','spotDockside','spotFerryBoat','spotBusTerminus','spot1881','spotInland','spotK11','spotPeninsula','spotTST','spotTSTClock','spotTSTCulture','spotTSTMuseums']){assert.ok(html.includes(`id="${id}"`));assert.ok(s.includes(`['${id}',`))}
  assert.ok(html.indexOf('src="tst-waterfront.js')<html.indexOf('src="game.js'));
 });
 console.log('TST vertices:',context.builder.a.length/15,'collision bounds:',bounds.length+context.boxes.length);
@@ -115,4 +115,44 @@ test('the ferry basin is open water with six berths, a clear approach and an inl
  assert.ok(bounds.filter(b=>b[5]===18.4).length>=200);
  const ocean=vm.runInContext(s.slice(s.indexOf('const oceanGLSL='),s.indexOf('function oceanHeight'))+';oceanGLSL',vm.createContext({HarbourTST:t}));
  for(const [x,z] of t.coast)assert.ok(ocean.includes('vec2('+x.toFixed(4)+','+z.toFixed(4)+')'));
+});
+
+test('Tsim Sha Tsui East keeps roads, Centenary Garden and shore clear of high-rise blocks',()=>{
+ const world=vm.runInContext('new Builder()',context);
+ const solids=[],marks={};
+ const box=world.box.bind(world);
+ world.box=(x,y,z,w,h,d,...args)=>{
+  if(w>6&&y<12&&h>=5)solids.push({x,z,w,d});
+  box(x,y,z,w,h,d,...args);
+ };
+ const t=context.HarbourTST;
+ const result=t.buildEast({world,bounds(){},landmark:(name,p)=>marks[name]=p});
+ assert.ok(world.a.every(Number.isFinite));
+ assert.ok(world.a.length/15<120000);
+ assert.ok(result.blocks>=65&&result.crossings>=20);
+ assert.ok(marks['香港歷史博物館'][0]<marks['香港科學館'][0]);
+ assert.ok(marks['香港體育館 · 紅館'][2]<marks['紅磡站'][2]);
+ for(const {x,z,w,d} of solids){
+  assert.ok(z-d/2>t.shore(x));
+  if(z>2500)continue;
+  assert.ok(t.reserved(x,z,w,d));
+  for(const [u,half] of [[510,6],[820,12],[970,6],[1199,6],[1425,12],[2010,7],[2205,12],[2550,7]])
+   assert.ok(Math.abs(x-u)>=w/2+half,'road '+u+' blocked at '+[x,z]);
+  for(const v of [1755,1950])assert.ok(Math.abs(z-v)>=d/2+10);
+  if(z>1190&&z<1755)assert.ok(Math.abs(x-1715)>=w/2+60);
+ }
+});
+
+test('museum traffic follows the road loop without teleporting at its corners',()=>{
+ const state=vm.runInNewContext(s.slice(s.indexOf('function eastTraffic'),s.indexOf('function drawHarbourTraffic'))+';eastTraffic');
+ let prev=state(0,0).pos;
+ for(let t=.25;t<315;t+=.25){
+  const {pos,yaw}=state(0,t);
+  assert.ok(Math.hypot(pos[0]-prev[0],pos[2]-prev[2])<=2.401);
+  prev=pos;
+  for(const end of [-6,6]){
+   const x=pos[0]+end*Math.cos(yaw),z=pos[2]-end*Math.sin(yaw);
+   assert.ok(Math.abs(z-1755)<10||Math.abs(z-1950)<8||Math.abs(x-970)<6||Math.abs(x-2205)<12);
+  }
+ }
 });

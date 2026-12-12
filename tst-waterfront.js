@@ -256,8 +256,217 @@ globalThis.HarbourTST={
   for(let z=1820;z<2020;z+=18)tree(-119,z,8.5);
   return stats;
  },
+ // From Signal Hill to Hung Hom. Long east-west streets meet the two sides
+ // of the Centenary Garden, whose central pedestrian spine stays car-free.
+ eastReserved(x,z,w=0,d=0){
+  return x+w/2>300&&x-w/2<2570&&z-d/2<2060&&
+   (z+d/2>1740||(x+w/2>1390&&z+d/2>900));
+ },
+ buildEast({world,landmark,bounds}){
+  const stone=[.84,.05,0,0],tile=[.8,.09,0,6],glass=[.27,.42,0,1],metal=[.39,.52,0,0];
+  const pale=[.66,.61,.5],white=[.72,.73,.69],blue=[.075,.19,.243],dark=[.033,.073,.086];
+  const brick=[.425,.142,.073],jade=[.09,.255,.22],lawn=[.135,.29,.086],leaf=[.93,0,0,22];
+  const asphalt=[.072,.082,.085],paving=[.402,.388,.341],yellow=[.8,.55,.075];
+  const box=(x,y,z,w,h,d,c,m=stone)=>world.box(x,y,z,w,h,d,c,m);
+  const pad=(x,z,w,d,c,y=8.34,m=stone)=>{
+   const l=x-w/2,r=x+w/2,s=z-d/2,n=z+d/2;
+   world.quad([l,y,s],[l,y,n],[r,y,n],[r,y,s],c,m);
+  };
+  const stats={blocks:0,trees:0,crossings:0};
+  function grove(x,z,y=8.42,r=4.7){
+   const k=Math.sin(x+z),h=5.2+k;
+   box(x,y,z,.48,h,.48,[.175,.117,.072]);
+   const ring=(j,t)=>[x+r*t*Math.cos(j*Math.PI/3),y+h+(t===1?1:-1.5),z+r*t*Math.sin(j*Math.PI/3)];
+   for(let j=0;j<6;j++){
+    world.quad(ring(j,.61),ring(j,1),ring(j+1,1),ring(j+1,.61),[.058,.129,.061],leaf);
+    world.tri(ring(j,1),[x+k,y+h+3.9,z],ring(j+1,1),[.092+.03*k,.226+.045*k,.078],leaf);
+   }
+   stats.trees++;
+  }
+  function road(axis,start,end,width,alongX){
+   const draw=(u,v,w,d,c,y)=>alongX?pad(u,axis+v,w,d,c,y):pad(axis+v,u,d,w,c,y);
+   const mid=(start+end)/2,span=end-start;
+   draw(mid,0,span,width+8,paving,8.24);
+   draw(mid,0,span,width,asphalt,alongX?8.40:8.35);
+   for(let u=start+8;u<end-3;u+=13)draw(u,0,6,.24,pale,8.47);
+   for(const side of [-1,1])draw(mid,side*(width/2-.65),span,.19,yellow,8.45);
+  }
+  road(1755,275,2565,20,true);
+  road(1950,275,2565,16,true);
+  for(const x of [510,820,970,1199])road(x,1742,2060,x===820?24:12,false);
+  road(1199,1395,1742,10,false);
+  for(const x of [1425,1645,1785,2010,2205,2550])road(x,1080,x===1785||x===1645?1755:2060,x===1425||x===2205?24:14,false);
+  road(1090,1405,2565,16,true);
+  road(1190,1420,2215,18,true);
+  road(1237,1400,1425,24,true);
+  for(const z of [1395,1505,1625]){
+   road(z,275,295,13,true);
+   road(z,1415,1650,13,true);
+   road(z,1780,2210,13,true);
+  }
+  for(const x of [820,1425,1645,1785,2010,2205]){
+   for(const z of x===820?[1755,1950]:x===1645||x===1785?[1190,1395,1625,1755]:[1190,1395,1625,1755,1950]){
+    for(const sign of [-1,1])for(let j=-3;j<=3;j++)pad(x+j*1.75,z+sign*14,1,4,yellow,8.69);
+    stats.crossings++;
+   }
+  }
+  // Planted promenade and stepped plaza between Salisbury Road and the sea.
+  for(let x=1450;x<2560;x+=15){
+   const a=this.shore(x),b=this.shore(x+15);
+   world.quad([x,8.29,a],[x,8.29,1077],[x+15,8.29,1077],[x+15,8.29,b],paving,stone);
+   if(x%30===10)grove(x,a+15,8.29);
+  }
+  // Raised retail base, setback wings, different window pitches and roof plant.
+  function block(x,z,w,d,h,style){
+   const wall=[pale,blue,[.535,.316,.205],jade,[.47,.52,.55],brick][style];
+   const facade=style===1||style===3?glass:tile;
+   const top=16+h,sw=w*(style%2?.73:.84),sd=d*(style===4?.54:.72);
+   box(x,8.1,z,w,7.9,d,paving);
+   bounds(x,z,w,7.9,d,8.1);
+   box(x,9,z-d/2,w-3,4,.32,dark,metal);
+   box(x,13,z-d/2-.48,w,.44,1.65,style===2?jade:white);
+   box(x,16,z,sw,h,sd,wall,facade);
+   if(h<=20)bounds(x,z,sw,h,sd,16);
+   for(const sign of [-1,1]){
+    if(style%2)box(x+sign*(sw/2-1),16,z,2,h+1,sd+2,pale);
+    else box(x+sign*sw*.32,16,z-sd/2,sw*.18,h*.86,5,wall,facade);
+   }
+   if(style===1||style===3)for(let y=20;y<top;y+=8.4)
+    box(x,y,z,sw+.8,.58,sd+.9,style===1?white:pale);
+   box(x,top,z,sw+1,.82,sd+1,paving);
+   box(x-sw*.16,top+.82,z,sw*.33,3+style,sd*.43,[.285,.3,.29]);
+   box(x+sw*.24,top+.82,z-sd*.13,sw*.2,2.4,sd*.22,dark);
+   stats.blocks++;
+  }
+  // Hotels frame the avenue of fountains. Lower office blocks face the park.
+  for(const [x,z,w,d,h,s] of [
+   [1529,1140,161,67,62,1],[1718,1140,96,67,34,4],[1899,1140,189,67,76,3],
+   [2104,1140,155,67,55,0],[1540,1290,168,161,58,4],[1900,1290,185,159,69,1],
+   [2102,1290,142,161,85,3],[1540,1450,166,82,39,2],[1904,1450,180,82,42,0],
+   [2102,1450,149,82,67,1],[1540,1565,163,88,48,1],[1904,1565,184,88,54,3],
+   [2102,1565,147,88,32,2],[1540,1690,169,88,34,0],[1901,1690,185,88,37,4],
+   [2102,1690,146,88,51,2],[1317,1322,134,112,39,3],[1020,1320,62,116,31,0]
+  ])block(x,z,w,d,h,s);
+  for(let z=1215;z<1740;z+=25){
+   if([1395,1505,1625].some(v=>Math.abs(v-z)<13))continue;
+   for(const x of [1406,1657,1773,2000])grove(x,z,8.24,4);
+  }
+  // Centenary Garden: twin allées, circular fountains and reflecting channels.
+  pad(1715,1470,120,534,paving,8.4);
+  for(const side of [-1,1]){
+   pad(1715+side*37,1470,32,530,lawn,8.42,leaf);
+   for(let z=1216;z<1732;z+=16)grove(1715+side*(34+4*Math.sin(z)),z,8.43,5.7);
+  }
+  for(const z of [1270,1400,1530,1660]){
+   for(let i=0;i<24;i++){
+    const pt=(j,r,y)=>[1715+r*Math.cos(j*Math.PI/12),y,z+r*Math.sin(j*Math.PI/12)];
+    world.tri([1715,9,z],pt(i+1,17,9),pt(i,17,9),[.06,.35,.38],metal);
+    world.quad(pt(i,17,9),pt(i+1,17,9),pt(i+1,19,9),pt(i,19,9),white,stone);
+   }
+   box(1715,9,z,4,1.2,4,white);
+   if(z<1660)box(1715,8.42,z+65,13,.33,92,[.052,.289,.315],metal);
+  }
+  landmark('市政局百週年紀念花園',[1715,16,1400],8);
+  // Paired museums north of the garden. Ochre stepped galleries flank the
+  // Science Museum's green-glass skylight and shared pedestrian square.
+  pad(1720,1853,532,161,paving,8.37);
+  const ochre=[.62,.364,.184];
+  for(const [x,z,w,d,h,c] of [[1547,1848,171,122,20,ochre],[1516,1852,86,94,30,brick],
+    [1589,1872,66,61,27,ochre],[1856,1850,191,135,18,pale],[1906,1855,77,106,27,white]]){
+   box(x,8.37,z,w,h,d,c);
+   if(h<=20)bounds(x,z,w,h,d,8.37);
+   box(x,8.37+h,z,w+.6,.7,d+.6,white);
+  }
+  for(let x=1470;x<1625;x+=8)box(x,12,1786.5,3,12,1.4,[.28,.153,.067],metal);
+  for(let x=1766;x<1948;x+=11)box(x,10,1782,8,12,1,blue,glass);
+  for(const sign of [-1,1]){
+   const x=1817+sign*40;
+   const face=[[1817,47,1805],[1817,47,1895],[x,27,1895],[x,27,1805]];
+   if(sign<0)face.reverse();
+   world.quad(...face,jade,metal);
+   for(let z=1805;z<=1895;z+=9)world.rod([1817,47,z],[x,27,z],.48,white,metal);
+   for(let j=0;j<5;j++)bounds(1817+sign*(4+j*8),1850,8,20-4*j,90,27);
+  }
+  for(const z of [1805,1895])world.tri([1777,27,z],[1817,47,z],[1857,27,z],blue,metal);
+  for(let z=1790;z<1930;z+=18)for(const x of [1650,1744])grove(x,z);
+  landmark('香港歷史博物館',[1547,41,1848],31);
+  landmark('香港科學館',[1817,48,1850],39);
+
+  // The Coliseum's facade widens towards its roof. Horizontal gallery
+  // bands and external ribs preserve the inverted pyramid from oblique views.
+  pad(2378,1368,303,518,paving,8.3);
+  box(2378,8.3,1375,98,9,98,dark,glass);
+  bounds(2378,1375,98,9,98,8.3);
+  for(let side=0;side<4;side++){
+   const a=side*Math.PI/2,dx=Math.cos(a),dz=Math.sin(a);
+   const pt=(u,v)=>[2378+(49+26*v)*(dx-u*dz),17.3+35*v,1375+(49+26*v)*(dz+u*dx)];
+   for(let band=0;band<6;band++){
+    const v=band/6,t=(band+1)/6;
+    world.quad(pt(-1,v),pt(-1,t),pt(1,t),pt(1,v),band===2?dark:[.51,.497,.436],stone);
+    if(side===0)bounds(2378,1375,98+52*t,35/6,98+52*t,17.3+35*v);
+   }
+   for(let j=-12;j<=12;j++)world.rod(pt(j/12,0),pt(j/12,1),.41,white,metal);
+  }
+  box(2378,52.3,1375,152,1.8,152,white);
+  box(2378,54.1,1375,141,.65,141,[.265,.298,.31]);
+  for(let i=-5;i<=5;i++)box(2378+i*12,54.75,1375,.65,.34,138,pale);
+  landmark('香港體育館 · 紅館',[2378,56,1375],47);
+  for(let z=1125;z<1570;z+=20)for(const x of [2244,2508])grove(x,z,8.3);
+  // Hung Hom rail concourse and parallel curved roof bays.
+  box(2380,8.2,1660,270,14,142,blue,glass);
+  bounds(2380,1660,270,14,142,8.2);
+  for(let i=0;i<6;i++){
+   const x=2245+45*i;
+   const arch=(j,z)=>[x+j*4.5,22.2+9*Math.sin(j*Math.PI/10),z];
+   for(let j=0;j<10;j++)world.quad(arch(j,1588),arch(j,1732),arch(j+1,1732),arch(j+1,1588),j===4?blue:white,metal);
+   bounds(x+22.5,1660,45,9,142,22.2);
+  }
+  landmark('紅磡站',[2380,33,1660],23);
+  // Red brick campus courtyards and raised footbridge to the concourse.
+  for(const [x,z,w,d,h] of [[2100,1810,140,53,43],[2061,1888,62,86,26],[2152,1890,40,74,63],
+    [2280,1852,90,144,39],[2430,1815,159,61,28],[2490,1898,65,74,51]])block(x,z,w,d,h,5);
+  for(let i=0;i<2;i++){
+   const y=15+i*4;
+   box(2326,y,1755,9,.48,83,i?white:paving);
+   if(!i)bounds(2326,1755,9,4.48,83,y);
+  }
+  // Extend the compact Nathan Road blocks inland instead of returning
+  // immediately to free-standing office boxes and empty paving.
+  for(const [l,r] of [[302,496],[524,800],[840,956],[984,1185],[1212,1404]]){
+   let i=0;
+   for(let x=l;x<r-26;i++){
+    const w=Math.min(r-x,34+(i*13+l)%26);
+    block(x+w/2,1813,w-2,75,22+(i*17+l)%49,(i+l)%6);
+    block(x+w/2,1897,w-3,70,19+(i*23+l)%39,(i+2)%6);
+    x+=w;
+   }
+  }
+  for(let x=308;x<2520;x+=74){
+   if([510,820,970,1199,1425,2010,2205,2550].some(v=>Math.abs(v-x-29)<44))continue;
+   block(x+29,2009,58,74,27+(x%63),Math.floor(x/74)%6);
+  }
+  // A belt of slender apartment wings backs the older streets. Leave a
+  // planted setback before the first terrain strip, outside the road grid.
+  road(2540,350,4390,18,true);
+  for(let i=0;i<32;i++){
+   const x=422+i*124,z=2622+22*Math.sin(i*3.73);
+   const h=3.15*(19+(i*17)%24),c=[pale,[.47,.55,.5],[.58,.42,.34],white][i%4];
+   const res=[.81,.09,0,7];
+   pad(x,2660,122,196,lawn,8.19,leaf);
+   box(x,8.19,z,95,8,66,paving);
+   bounds(x,z,95,8,66,8.19);
+   for(const side of [-1,1]){
+    const tx=x+side*25,top=h+side*(i%4)*3.15;
+    box(tx,16.19,z,29,top,33,c,res);
+    box(tx,16.19,z-16,17,top,8,[.285,.36,.37],res);
+    box(tx,16.19+top,z,15,4.2,18,paving);
+   }
+   for(let j=0;j<5;j++)grove(x-45+j*22,2712+12*Math.sin(i+j),8.19,7);
+  }
+  return stats;
+ },
  reserved(x,z,w=0,d=0){
-  return this.westReserved(x,z,w,d)||this.basinReserved(x,z,w,d)||
+  return this.eastReserved(x,z,w,d)||this.westReserved(x,z,w,d)||this.basinReserved(x,z,w,d)||
    x+w/2>80&&x-w/2<1450&&z+d/2>900&&z-d/2<1770;
  },
  // Shared by the seawall, foam shader and bilingual flight labels.
@@ -501,17 +710,17 @@ globalThis.HarbourTST={
   const corners=[[x,z],[x,z+10],[x+10,z+10],[x+10,z]].map(([u,v])=>[u,signalGround(u,v),v]);
   const height=signalGround(x+5,z+5)-8.08;
   if(height<.01&&corners.every(p=>p[1]<=8.08))continue;
-  b.quad(...corners,height>9?[.18,.26,.14]:[.26,.29,.18],masonry);
+  b.quad(...corners,height>9?[.11,.24,.093]:[.19,.31,.125],[.94,0,0,22]);
   if(height>.1)bounds(x+5,z+5,10,height,10,8.08);
  }
  for(let j=0;j<54;j++){
   const a=j*2.4,r=.30+.65*Math.sqrt(j/54),x=hillX+81*r*Math.cos(a),z=hillZ+57*r*Math.sin(a);
-  const y=signalGround(x,z),radius=4+j%4,top=[x+1,y+7+j%5,z],bottom=[x,y+.5,z];
-  const canopy=[.095+j%3*.025,.18+j%5*.012,.09];
+  const y=signalGround(x,z),radius=4.6+j%4;
+  const canopy=[.06,.15+j%5*.018,.061],forest=[.94,0,0,22];
   for(let k=0;k<6;k++){
-   const edge=n=>[x+radius*Math.cos(n*Math.PI/3),y+4,z+radius*Math.sin(n*Math.PI/3)];
-   b.tri(edge(k),top,edge(k+1),canopy,masonry);
-   b.tri(edge(k+1),bottom,edge(k),canopy,masonry);
+   const edge=(n,t)=>[x+t*radius*Math.cos(n*Math.PI/3+a),y+(t===1?5:2),z+t*radius*Math.sin(n*Math.PI/3+a)];
+   b.quad(edge(k,.63),edge(k,1),edge(k+1,1),edge(k+1,.63),canopy,forest);
+   b.tri(edge(k,1),[x+1,y+7.4,z],edge(k+1,1),canopy,forest);
   }
  }
  const summit=signalGround(hillX,hillZ);
