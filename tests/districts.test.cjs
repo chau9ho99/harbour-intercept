@@ -21,6 +21,8 @@ test('bilingual districts use the game coastline, terminal decks and inland boun
   [1558,-487,'灣仔 · Wan Chai'],[1370,-525,'灣仔 · Wan Chai'],
   [-1300,1054,'西九文化區 · West Kowloon Cultural District'],
   [-1360,1440,'九龍站 · Kowloon Station'],[345,975,'尖沙咀 · Tsim Sha Tsui'],
+  [-200,1460,'維多利亞港 · Victoria Harbour'],[-120,1528,'中港碼頭 · China Ferry Terminal'],
+  [170,1800,'中港城 · China Hong Kong City'],[-405,1895,'香港西九龍站 · Hong Kong West Kowloon Station'],
   [-255,1165,'尖沙咀 · Tsim Sha Tsui'],[-255,1090,'維多利亞港 · Victoria Harbour'],
   [345,2000,'佐敦 · Jordan'],[-255,2400,'油麻地 · Yau Ma Tei']
  ])assert.equal(ctx.flightArea(x,z),name);

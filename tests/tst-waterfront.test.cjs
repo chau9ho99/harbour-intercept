@@ -15,8 +15,8 @@ test('authored waterfront reserve excludes generic buildings and roads',()=>{ass
 test('study camera names, view indices and buttons stay aligned',()=>{
  const start=s.indexOf('let views=')+'let views='.length,end=s.indexOf(';if(studyView===50)',start);
  const views=vm.runInNewContext(s.slice(start,end),{streetSamples:[[0,0,0,0]],shoreline:()=>-630});
- assert.equal(views.length,70);assert.equal(views[50],null);assert.equal(views[51][0][2],670);
- const html=fs.readFileSync('index.html','utf8');for(const id of ['spotFoothills','spotWestKowloon','spotArtPark','spotTramRide','spotPeak','spotTerrace','spotDockside','spotFerryBoat','spotBusTerminus','spot1881','spotInland','spotK11','spotPeninsula','spotTST','spotTSTClock','spotTSTCulture','spotTSTMuseums']){assert.ok(html.includes(`id="${id}"`));assert.ok(s.includes(`['${id}',`))}
+ assert.equal(views.length,71);assert.equal(views[50],null);assert.equal(views[51][0][2],670);
+ const html=fs.readFileSync('index.html','utf8');for(const id of ['spotBasin','spotFoothills','spotWestKowloon','spotArtPark','spotTramRide','spotPeak','spotTerrace','spotDockside','spotFerryBoat','spotBusTerminus','spot1881','spotInland','spotK11','spotPeninsula','spotTST','spotTSTClock','spotTSTCulture','spotTSTMuseums']){assert.ok(html.includes(`id="${id}"`));assert.ok(s.includes(`['${id}',`))}
  assert.ok(html.indexOf('src="tst-waterfront.js')<html.indexOf('src="game.js'));
 });
 console.log('TST vertices:',context.builder.a.length/15,'collision bounds:',bounds.length+context.boxes.length);
@@ -90,4 +90,29 @@ test('West Kowloon has a clear harbour approach, continuous seawall and inland s
  for(const x of [-1980,-690])assert.ok(Math.abs(shore(x-.01)-shore(x+.01))<.1);
  assert.ok(solids.some(b=>b.x===-1360&&b.y+b.h===492));
  console.log('West Kowloon vertices',a.length/15);
+});
+
+test('the ferry basin is open water with six berths, a clear approach and an inland station',()=>{
+ const world=vm.runInContext('new Builder()',context);
+ const marks=[],bounds=[];
+ const t=context.HarbourTST;
+ const basin=t.buildBasin({world,landmark:(name,p)=>marks.push({name,p}),bounds:(...b)=>bounds.push(b)});
+ assert.equal(basin.berths,6);
+ assert.equal(basin.boats,4);
+ assert.equal(basin.towers,5);
+ assert.ok(world.a.every(Number.isFinite));
+ assert.ok(world.a.length/15<95000);
+ for(let x=-380;x<=-170;x+=15){
+  assert.ok(t.shore(x)>1550);
+  assert.ok(t.reserved(x,1420,50,65));
+ }
+ for(let i=0;i<world.a.length;i+=15){
+  const [x,y,z]=world.a.slice(i,i+3);
+  if(x<-170&&z<t.shore(x)-1)assert.fail('blocked approach at '+[x,y,z]);
+  if(y>30)assert.ok(z>=t.shore(x)-1);
+ }
+ assert.ok(marks.find(m=>m.name==='香港西九龍站').p[2]>t.shore(-405));
+ assert.ok(bounds.filter(b=>b[5]===18.4).length>=200);
+ const ocean=vm.runInContext(s.slice(s.indexOf('const oceanGLSL='),s.indexOf('function oceanHeight'))+';oceanGLSL',vm.createContext({HarbourTST:t}));
+ for(const [x,z] of t.coast)assert.ok(ocean.includes('vec2('+x.toFixed(4)+','+z.toFixed(4)+')'));
 });

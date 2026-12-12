@@ -95,8 +95,184 @@ globalThis.HarbourTST={
    box(x,8.24+h,z,w*.81,.64,d*.8,[.28,.29,.26],stone);
   }
  },
- reserved(x,z,w=0,d=0){return this.westReserved(x,z,w,d)||x+w/2>80&&x-w/2<1450&&z+d/2>900&&z-d/2<1770;},
- shore(x){const pts=[[-1980,930+80*Math.sin(-1980*.0008+.5)],[-1890,1050],[-1830,825],[-1725,766],[-1485,765],[-1050,819],[-795,883],[-690,945],[-550,1240],[-300,1240],[80,1240],[180,1120],[300,1080],[420,985],[540,930],[700,930],[820,950],[980,950],[1100,925],[1270,955],[1450,1020],[1600,1005]];if(x<-1980||x>1600)return 930+80*Math.sin(x*.0008+.5);for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){let a=pts[i-1],b=pts[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}},
+ // The inbound view across Ocean Terminal looks into the ferry basin.
+ // Keep the water, terminal aprons and curved station roof clear of generic blocks.
+ basinReserved(x,z,w=0,d=0){
+  return x+w/2>-690&&x-w/2<300&&z+d/2>950&&z-d/2<2060;
+ },
+ buildBasin({world,landmark,bounds}){
+  const stone=[.82,.06,0,0],metal=[.36,.52,0,0],windows=[.28,.38,0,1];
+  const ivory=[.69,.69,.62],steel=[.31,.36,.37],ink=[.035,.084,.103],slate=[.16,.20,.21];
+  const grass=[.12,.275,.105],plant=[.93,0,0,22],gold=[.58,.345,.106],bronze=[.32,.175,.054];
+  const box=(x,y,z,w,h,d,c,m=stone)=>world.box(x,y,z,w,h,d,c,m);
+  const rod=(a,b,r,c=steel)=>world.rod(a,b,r,c,metal);
+  const stats={berths:0,boats:0,towers:0,trees:0};
+  function tree(x,z,y=8.42){
+   const r=3.6+Math.sin(x*.43+z);
+   box(x,y,z,.5,4.8,.5,[.19,.118,.068]);
+   const edge=(i,t)=>[x+r*t*Math.cos(i*Math.PI/3),y+(t===1?5.4:3.25),z+r*t*Math.sin(i*Math.PI/3)];
+   for(let i=0;i<6;i++){
+    world.quad(edge(i,.66),edge(i,1),edge(i+1,1),edge(i+1,.66),[.04,.129,.048],plant);
+    world.tri(edge(i,1),[x,y+5.4+r*.72,z],edge(i+1,1),grass,plant);
+   }
+   stats.trees++;
+  }
+  // Kowloon waterfront beside the Gateway. The wharf projects beyond the seawall.
+  box(66,4,1456,54,4.4,414,slate);
+  box(66,8.4,1456,54,.22,414,[.54,.49,.42]);
+  for(let z=1260;z<1490;z+=18){
+   box(39,2,z,1.1,6.7,1.8,[.033,.04,.041]);
+   box(42,8.62,z,.14,1.2,.14,steel);
+   box(42,9.82,z+9,.13,.12,18,steel);
+   box(74,8.62,z,11,.56,15,grass,plant);
+   tree(74,z,9.18);
+   box(57,8.62,z,1,.54,4,[.29,.17,.08]);
+  }
+  // China Ferry Terminal, a low passenger hall and stepped finger pontoons.
+  box(12,3.5,1635,116,4.9,258,slate);
+  box(13,8.4,1635,110,10,243,[.21,.275,.28],windows);
+  bounds(13,1635,110,10,243,8.4);
+  box(12,18.4,1635,116,.85,250,ivory);
+  for(let z=1520;z<1755;z+=13){
+   box(10,19.25,z,86,.65,5,[.17,.3,.33],metal);
+   box(-43,8.4,z,2,10,1.2,ivory);
+  }
+  for(let i=0;i<6;i++){
+   const z=1528+i*37,len=88+(i%3)*13;
+   box(-46-len/2,1.05,z,len,1.75,10,steel);
+   box(-46-len/2,2.8,z,len,.25,8,ivory);
+   for(let j=10;j<len;j+=18){
+    if(j<len*.78)box(-46-j,3,z,.5,4.5,.5,steel);
+    box(-46-j,1,z-5,.84,2.2,1.55,ink);
+   }
+   box(-46-len*.39,7.5,z,len*.78,.38,6.6,[.55,.62,.61]);
+   stats.berths++;
+   if(i===2||i===4)continue;
+   // A moored twin-hull ferry: pointed waterline, wraparound glazing and a flybridge.
+   const x=-52-len*.57,bz=z-13,paint=i%2?[.06,.235,.39]:[.64,.068,.043];
+   for(const side of [-1,1]){
+    box(x,-.95,bz+side*4,45,2.8,2.7,ink);
+    box(x,3.5,bz+side*5.05,35,1.45,.14,ink,metal);
+   }
+   box(x,1.8,bz,48,1.45,11.5,ivory);
+   box(x,3.25,bz,38,2.3,10,ivory);
+   box(x,5.55,bz,40,.44,10.7,paint);
+   box(x-5,5.99,bz,16,2,8,ink,metal);
+   box(x-5,7.99,bz,17,.42,8.5,ivory);
+   rod([x,8,bz],[x,11.2,bz],.18);
+   const a=[x-24,3.25,bz-5.75],b=[x-24,3.25,bz+5.75],tip=[x-31,3.25,bz],keel=[x-26,.2,bz];
+   world.tri(a,tip,b,ivory,stone);
+   world.tri(a,keel,tip,paint,stone);
+   world.tri(tip,keel,b,paint,stone);
+   stats.boats++;
+  }
+  landmark('中港碼頭',[12,22,1635],19);
+  // China Hong Kong City: five amber curtain-wall blocks on a common shopping deck.
+  box(123,8.1,1849,246,19,234,[.425,.35,.242]);
+  bounds(123,1849,246,19,234,8.1);
+  for(let y=11;y<27;y+=5)box(122,y,1849,247,2.7,235,bronze,windows);
+  box(123,27.1,1849,247,.85,235,ivory);
+  for(const [x,z,w,d,h] of [[48,1780,61,61,65],[48,1860,61,62,72],[48,1932,61,51,69],[170,1800,89,81,78],[170,1909,89,83,74]]){
+   const roof=27.95+h;
+   box(x,27.95,z,w,h,d,gold,windows);
+   for(const sign of [-1,1]){
+    box(x+sign*(w/2-2),27.95,z,4,h+1,d+1,bronze,metal);
+    for(let dx=-w/2+9;dx<w/2-4;dx+=9)box(x+dx,27.95,z+sign*d/2,.76,h,1,gold,metal);
+   }
+   for(let y=42;y<roof-3;y+=17)box(x,y,z,w+1.8,.94,d+1.8,bronze,metal);
+   box(x,roof,z,w-5,1,d-5,[.44,.37,.245]);
+   box(x,roof+1,z,w*.47,4,d*.4,steel);
+   stats.towers++;
+  }
+  landmark('中港城',[170,112,1800],106);
+  box(275,8.2,1908,22,.15,296,[.074,.081,.082]);
+  for(let z=1768;z<2056;z+=16){
+   box(275,8.4,z,.16,.025,7,ivory);
+   tree(254,z,8.06);
+  }
+  // North and west sides of the basin. Use the seawall sample spacing so
+  // the promenade follows every turn without floating across the water.
+  for(let x=-690;x< -60;x+=15){
+   const a=this.shore(x),b=this.shore(x+15);
+   const width=px=>Math.hypot(30,this.shore(px+15)-this.shore(px-15))/30;
+   for(const [u,v,c,m] of [[0,12,ivory,stone],[12,28,grass,plant],[28,35,steel,stone]]){
+    const point=(dx,h)=>[x+dx,8.42,(dx?b:a)+h*width(x+dx)];
+    world.quad(point(0,u),point(0,v),point(15,v),point(15,u),c,m);
+   }
+   rod([x,9.58,a+1],[x+15,9.58,b+1],.105);
+   box(x,8.42,a+1,.16,1.16,.16,steel);
+   if(x<-75)tree(x+7.5,(a+b)/2+9.5*(width(x)+width(x+15)));
+  }
+  // Hong Kong West Kowloon station: three splayed glass vaults with raised
+  // white ribs, open towards the harbour and merging into a planted deck.
+  box(-385,8.1,1909,546,.4,268,[.49,.49,.433]);
+  box(-395,8.5,1908,467,9,221,ink,windows);
+  bounds(-395,1908,467,9,221,8.5);
+  box(-395,17.5,1908,472,.9,224,grass,plant);
+  for(let wing=-1;wing<=1;wing++){
+   const center=-405+wing*125;
+   const at=(i,j,lift=0)=>{
+    const t=i/18,u=j/8-1;
+    const crest=(wing?29:38)*Math.sin(Math.PI*(.11+.89*t));
+    return [center+wing*32*(1-t)+u*(64-15*t),
+     18.4+crest*(1-u*u)+lift,1796+219*t+9*u*u*(1-t)];
+   };
+   for(let i=0;i<18;i++){
+    for(let j=0;j<16;j++){
+     world.quad(at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1),
+      j%4===0?steel:[.093,.20,.234],metal);
+     if(i%3===0)rod(at(i,j,.32),at(i,j+1,.32),.36,ivory);
+    }
+    for(let j=0;j<=16;j+=4)rod(at(i,j,.5),at(i+1,j,.5),j%8===0?1.28:.66,ivory);
+    for(const j of [0,4,8,12]){
+     const a=at(i,j),b=at(i+1,j+4),height=Math.max(at(i,j+2)[1],at(i+1,j+2)[1])-18.4;
+     bounds((a[0]+b[0])/2,(a[2]+b[2])/2,b[0]-a[0],height,13,18.4);
+    }
+   }
+   for(let j=0;j<16;j++){
+    const a=at(0,j),b=at(0,j+1);
+    const l=[a[0],18.4,a[2]],r=[b[0],18.4,b[2]];
+    if(j>0)world.tri(l,a,b,ink,metal);
+    if(j<15)world.tri(l,b,r,ink,metal);
+   }
+  }
+  landmark('香港西九龍站',[-405,59,1895],51);
+  // Landscape the approach left between the angled quay and the roof.
+  for(let x=-660;x<-240;x+=30){
+   const start=this.shore(x+30)+65;
+   if(start>=1760)continue;
+   box(x+15,8.1,(start+1760)/2,30,.27,1760-start,grass,plant);
+   for(let z=start+10;z<1760;z+=26)tree(x+12,z);
+  }
+  // Drop-off lane beneath the station's eastern entrance canopy.
+  box(-65,8.06,1937,86,.27,210,[.42,.405,.35]);
+  box(-69,8.33,1937,27,.11,210,[.092,.11,.119]);
+  for(let z=1840;z<2038;z+=16){
+   tree(-37,z,8.33);
+   box(-69,8.44,z,.19,.04,7,ivory);
+   box(-98,8.33,z,.56,7,.56,steel);
+   box(-98,15.33,z,21,.38,15.8,ivory);
+  }
+  for(let z=1820;z<2020;z+=18)tree(-119,z,8.5);
+  return stats;
+ },
+ reserved(x,z,w=0,d=0){
+  return this.westReserved(x,z,w,d)||this.basinReserved(x,z,w,d)||
+   x+w/2>80&&x-w/2<1450&&z+d/2>900&&z-d/2<1770;
+ },
+ // Shared by the seawall, foam shader and bilingual flight labels.
+ coast:[[-1980,930+80*Math.sin(-1980*.0008+.5)],[-1890,1050],[-1830,825],[-1725,766],
+  [-1485,765],[-1050,819],[-795,883],[-690,945],[-630,1140],[-570,1395],[-390,1620],
+  [-195,1770],[-60,1785],[0,1725],[45,1275],[75,1240],[180,1120],[300,1080],
+  [420,985],[540,930],[700,930],[820,950],[980,950],[1100,925],[1270,955],[1450,1020],[1600,1005]],
+ shore(x){
+  const pts=this.coast;
+  if(x<pts[0][0]||x>pts.at(-1)[0])return 930+80*Math.sin(x*.0008+.5);
+  for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){
+   const [ax,az]=pts[i-1],[bx,bz]=pts[i];
+   return az+(bz-az)*(x-ax)/(bx-ax);
+  }
+ },
  build({world:world,northshore,landmark:label,bounds:solid}){
  // Each landmark uses an explicit metre-like local scale around its footprint centre.
  let origin=[0,8.4,0],scale=[1,1,1],offset=[0,0,0];
@@ -491,9 +667,20 @@ globalThis.HarbourTST={
   for(const dx of [-7,7])box(x+dx,1.4,1114.85,.85,5.6,1,[.043,.047,.05]);
  }
  // Roof carpark: parapets, ramp and restrained parking bays establish the broad low roof.
- box(-5,23.45,1165,440,.12,79,[.15,.17,.17]);
+ box(-5,23.4,1165,440,.12,79,[.15,.17,.17]);
  for(let z of [1126,1204])box(-5,23.6,z,440,.8,.25,hcStone);
  for(let x=-210;x<205;x+=8){box(x,23.6,1136,.10,.02,12,[.66,.64,.54]);box(x,23.6,1194,.10,.02,12,[.66,.64,.54]);}
+ // Roof parking, skylights and the public viewing terrace.
+ for(let x=-196;x<190;x+=24){
+  box(x,23.52,1165,15,.7,6,hcMetal);
+  box(x,24.22,1165,14,.13,5,hcGlass,glass);
+  for(const sign of [-1,1]){
+   if((x+sign)%5===0)continue;
+   const z=1165+sign*29,paint=[hcStone,hcMetal,dark,brick][Math.abs(x/4+sign)%4];
+   box(x,23.52,z,1.9,.85,4.6,paint);
+   box(x,24.37,z,1.72,.62,2.6,hcGlass);
+  }
+ }
  // The terminal's western end has stacked public viewing terraces facing the harbour.
  for(let level=0;level<5;level++){
   let y=8.4+level*3.5,w=63-level*5;
