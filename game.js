@@ -93,13 +93,13 @@ vec3 groundAsphalt(vec2 p){
 void main(){vec3 N=normalize(n),V=normalize(eye-wp);float rough=mat.x,metal=mat.y,em=mat.z,type=mat.w;vec3 base=col;bool aircraft=type>4.5&&type<5.5;float water=step(2.5,type)* (1.-step(3.5,type));float wet=step(3.5,type)*(1.-step(4.5,type));float glass=0.;float seaFoam=0.;
 if(type>.5&&type<2.5&&abs(N.y)<.5){
  vec2 grid=uv*vec2(16.,29.),cell=fract(grid),id=floor(grid);
- // World position breaks repeated window patterns between neighbouring towers.
- float buildingTone=groundHash(floor(wp.xz/55.));
- float rnd=groundHash(id+floor(wp.xz/55.)*7.13);
+ // Seed by finish and facade plane so a pane never changes tint across a world grid line.
+ float buildingTone=groundHash(floor(col.rg*256.)+floor(dot(wp.xz,N.xz)+.5));
+ float rnd=groundHash(id+buildingTone*71.);
  vec2 aa=max(fwidth(grid),vec2(.006));
  float pane=smoothstep(.035,.035+aa.x,cell.x)*(1.-smoothstep(.965-aa.x,.965,cell.x))*smoothstep(.16,.16+aa.y,cell.y)*(1.-smoothstep(.96-aa.y,.96,cell.y));
  if(type>1.5)pane=1.-smoothstep(.25,.25+max(aa.x,aa.y),length(cell-.5));
- float fade=smoothstep(.35,1.4,max(aa.x,aa.y));pane=mix(pane,.72,fade);glass=pane;
+ float fade=smoothstep(.35,1.4,max(aa.x,aa.y));pane=mix(pane,.72,fade);glass=pane;rnd=mix(rnd,.5,fade);
  vec3 texel=facadeReady?pow(texture(facadeTex,grid/vec2(8.,7.)).rgb,vec3(2.2)):vec3(.18,.25,.29);
  // Keep the atlas variation while letting the specified glass carry its tint.
  float paneLight=dot(texel,vec3(.2126,.7152,.0722));
@@ -119,18 +119,29 @@ if(type>.5&&type<2.5&&abs(N.y)<.5){
 
 // Stone offices and concrete residential blocks have their own wall/window response.
 if(type>5.5&&type<7.5&&abs(N.y)<.5){
- bool residential=type>6.5;vec2 grid=uv*(residential?vec2(12.,25.):vec2(13.,22.));
+ bool residential=type>6.5;vec2 grid=uv*(residential?vec2(12.,85./3.15):vec2(13.,22.));
  vec2 c=fract(grid),id=floor(grid),aa=max(fwidth(grid),vec2(.01));
- float r=fract(sin(dot(id,vec2(73.13,157.7)))*41793.1);
- float pane=smoothstep(.15,.15+aa.x,c.x)*(1.-smoothstep(.85-aa.x,.85,c.x))*smoothstep(.22,.22+aa.y,c.y)*(1.-smoothstep(.86-aa.y,.86,c.y));
- pane=mix(pane,.41,smoothstep(.5,1.5,max(aa.x,aa.y)));
- float joints=(1.-smoothstep(.015,.03,c.x))+(1.-smoothstep(.015,.035,c.y));
+ float detail=1.-smoothstep(.16,.85,max(aa.x,aa.y));
+ float r=mix(.5,groundHash(id+floor(col.rb*317.)+floor(dot(wp.xz,N.xz)+.5)),detail);
+ // Signed distance to the opening. Fade small lines before they shimmer in flight.
+ vec2 inset=vec2(.35,.32)-abs(c-vec2(.5,.54));
+ vec2 opening=smoothstep(-aa*.5,aa*.5,inset);
+ float pane=mix(.448,opening.x*opening.y,detail);
+ float joints=(1.-smoothstep(.01,.025+aa.x,c.x))+(1.-smoothstep(.01,.025+aa.y,c.y));
+ float frame=1.-smoothstep(.012,.022+aa.x*.5,abs(c.x-.5));
+ float sill=1.-smoothstep(.018,.032+aa.y*.5,abs(c.y-.205));
+ float recess=smoothstep(.72,.86,c.y)+.55*(1.-smoothstep(.15,.22,c.x));
  float streak=weatherNoise(vec2(wp.x+wp.z,wp.y)*vec2(.032,.003));
  float weather=.88+.12*sin(wp.y*.15+floor(grid.x)*4.);
  weather*=1.-smoothstep(.50,.80,streak)*.16;
  weather*=mix(.82,1.,smoothstep(8.,27.,wp.y));
- vec3 wall=col*weather*(1.-joints*.13);vec3 glazing=mix(vec3(.045,.085,.11),vec3(.15,.18,.17),r);
- base=mix(wall,glazing,pane);glass=pane*.65;rough=mix(.83,.23,pane);metal=pane*.09;
+ vec3 wall=col*weather*(1.+detail*(sill*.24*opening.x-joints*.13));
+ vec3 glazing=mix(vec3(.028,.058,.08),vec3(.15,.21,.23),r);
+ float curtain=step(.63,r)*smoothstep(.26,.30,c.y-(r-.63)*1.35)*detail;
+ glazing=mix(glazing,vec3(.43,.385,.30),curtain*.72);
+ glazing*=1.-detail*.46*recess;
+ glazing=mix(glazing,vec3(.32,.34,.33),frame*detail);
+ base=mix(wall,glazing,pane);glass=pane*.65*(1.-frame*detail)*(1.-curtain*.55);rough=mix(.83,.23,pane);metal=pane*.09;
  em=step(.96,r)*pane*.025;
 }
 
@@ -504,15 +515,29 @@ function midLevelsParcel(x,z,w,d,row,col){
   for(const side of [-1,1]){
    const bx=tx+side*width*.31,front=tz-depth/2;
    world.box(bx,base,front-.90,width*.24,shaft,2.25,accent,facade);
-   for(let y=base+3;y<base+shaft-.5;y+=6.3){
-    world.quad([bx-width*.12,y,front-2.04],[bx-width*.12,y+.68,front-2.04],
-     [bx+width*.12,y+.68,front-2.04],[bx+width*.12,y,front-2.04],[.35,.40,.37],window);
+   const left=bx-width*.112,right=bx+width*.112,back=front-2.025;
+   const edge=back-(old?.52:1.42);
+   for(let level=1;level*3.15<shaft-.1;level++){
+    const y=base+level*3.15;
+    world.quad([left,y,edge],[left,y,back],[right,y,back],[right,y,edge],tile,CONCRETE);
+    world.quad([left,y-.18,edge],[left,y,edge],[right,y,edge],[right,y-.18,edge],colour,CONCRETE);
+    world.quad([left,y,edge],[left,y+.98,edge],[right,y+.98,edge],[right,y,edge],old?accent:[.105,.205,.215],window);
    }
   }
   if(!old&&key%2===0){
    world.box(tx+width*.39,base,tz+depth*.22,width*.18,h+2,depth*.32,accent,facade);
   }
-  world.box(tx-width*.14,base+h,tz+depth*.12,width*.34,old?2.3:4.8,depth*.34,[.31,.33,.30],CONCRETE);
+  // Parapets follow the penthouse setback, with staggered lift and water tank rooms.
+  const rx=tx+(upper?width*.06:0),rw=upper?width*.82:width,rd=upper?depth*.83:depth;
+  const roof=base+h,dir=key%2?1:-1;
+  for(const sign of [-1,1]){
+   world.box(rx,roof,tz+sign*(rd/2-.18),rw,1.1,.36,colour,CONCRETE);
+   world.box(rx+sign*(rw/2-.18),roof,tz,.36,1.1,rd-.72,colour,CONCRETE);
+  }
+  const core=old?2.3:3.6+key%3;
+  world.box(rx-dir*rw*.14,roof,tz+rd*.12,rw*.34,core,rd*.34,accent,CONCRETE);
+  world.box(rx-dir*rw*.14,roof+core,tz+rd*.12,rw*.36,.32,rd*.36,tile,CONCRETE);
+  if(!old)world.box(rx+dir*rw*.22,roof,tz-rd*.18,rw*.21,2.7,rd*.23,[.31,.33,.30],CONCRETE);
   urbanStats.residential++;
  }
  cityDetail.frontages++;urbanStats.detailed++;
@@ -548,27 +573,45 @@ for(let side of [-1,1])for(let row=0;row<10;row++)for(let col=0;col<62;col++){
  let wanDetailed=Math.abs(x)<2400&&(row<4||(side<0&&x>-1800&&x<900&&row<7));
  let split=wanDetailed?(variant===0?.65:variant===1?.77:variant===2?.56:.86):(variant===0?.68:variant===1?.78:variant===2?.56:1);
  if(wanDetailed&&variant%2===0)bevelBlock(x,z,w,d,7,h*split,c,mat,.12+variant*.025);else world.box(x,7,z,w,h*split,d,c,mat);
- if(split<1){let topW=w*(variant===0?.72:variant===1?.84:.55),topD=d*(variant===2?.68:.82);let dx=variant===2?w*.13:0;if(wanDetailed&&variant%2===0)bevelBlock(x+dx,z,topW,topD,7+h*split,h*(1-split),c,mat,.15);else world.box(x+dx,7+h*split,z,topW,h*(1-split),topD,c,mat);}
- if(variant===3&&h>65){world.box(x-w*.36,7,z,w*.24,h*.75,d*.78,c,mat);world.box(x+w*.36,7,z,w*.24,h*.85,d*.78,c,mat);}
- if(variant===4&&h>75){world.box(x,7+h,z,w*.8,3,d*.8,[.25,.29,.29],[.5,.55,0,0]);world.box(x,10+h,z,w*.18,5,d*.22,[.28,.31,.3],[.6,.4,0,0]);}
+ const topW=split===1?w:w*[.72,.84,.55,.67,.81][variant];
+ const topD=split===1?d:d*[.82,.82,.68,.74,.78][variant];
+ const roofX=x+(variant===2?w*.13:variant===3&&split<1?-w*.12:0);
+ const beveled=wanDetailed&&variant%2===0;
+ if(split<1){
+  if(beveled)bevelBlock(roofX,z,topW,topD,7+h*split,h*(1-split),c,mat,.15);
+  else world.box(roofX,7+h*split,z,topW,h*(1-split),topD,c,mat);
+ }
+ // A single crown fits inside the actual upper storey, including clipped corners.
+ const roof=7+h,plantH=[5,3,7,4,6][variant];
+ if(wanDetailed||rooftopBeacon||variant===4){
+  const trim=[.38,.41,.39],plant=[.20,.24,.25];
+  if(beveled)bevelBlock(roofX,z,topW,topD,roof,1.15,trim,CONCRETE,.15);
+  else world.box(roofX,roof,z,topW,1.15,topD,trim,CONCRETE);
+  world.box(roofX,roof+1.15,z,topW*(res?.28:.42),plantH,topD*.31,plant,CONCRETE);
+  const cap=roof+1.15+plantH;
+  if(wanDetailed){
+   for(let j=0;j<2+variant%3;j++){
+    const px=roofX+topW*(j*.18-.27),pz=z+topD*(variant%2?.27:-.27);
+    world.box(px,roof+1.15,pz,topW*.15,2.3,topD*.14,trim,CONCRETE);
+    world.box(px,roof+3.45,pz,topW*.11,.16,topD*.10,[.06,.09,.1],CONCRETE);
+   }
+   if(variant===3)world.rod([roofX,cap,z],[roofX,cap+10,z],.3,trim,[.4,.55,0,0]);
+  }
+  if(rooftopBeacon)world.box(roofX,cap,z,1,2,1,[.6,.12,.04],[.4,.1,1,0]);
+ }
+ // Keep street fittings on the flat span between chamfered corners.
+ const frontageW=beveled?w*(1-2*(.12+variant*.025)):w;
  if(side<0&&x>-1500&&x<900&&row<4){
-  // Central commercial podiums: recessed arcade, stone canopy and rooftop plant.
-  for(let sx of [-1,1])world.box(x+sx*w*.43,7,z+d*.51,w*.08,9,2.2,[.32,.33,.31],[.8,.1,0,0]);
-  world.box(x,16,z+d*.53,w*1.06,1.1,5,[.38,.39,.35],[.65,.25,0,0]);
-  world.box(x,7+h,z,w*.28,3.5,d*.24,[.18,.21,.22],[.72,.3,0,0]);
-  for(let j=0;j<4;j++)world.box(x-w*.11+j*w*.075,10.6+h,z,w*.045,.35,d*.2,[.38,.4,.39],[.4,.6,0,0]);
+  // Central commercial podiums with recessed arcade and stone canopy.
+  for(let sx of [-1,1])world.box(x+sx*frontageW*.43,7,z+d*.51,frontageW*.08,9,2.2,[.32,.33,.31],[.8,.1,0,0]);
+  world.box(x,16,z+d*.53,frontageW*1.06,1.1,5,[.38,.39,.35],[.65,.25,0,0]);
  }
  if(wanDetailed){
   let metal=[.39,.43,.42],stone=[.41,.4,.36];
   // Vertical piers, occasional projecting bay and strong recessed mechanical levels.
-  for(let xx=x-w/2+4;xx<x+w/2;xx+=variant%2?10:13)world.box(xx,8,z+d/2+.3,.6,h*split-2,.5,metal,[.4,.55,0,0]);
-  for(let y=22;y<h*split;y+=variant%2?19:27)world.box(x,y,z+d/2+.4,w,.55,.6,stone,CONCRETE);
-  if(variant===1||variant===3){world.box(x+w*.27,8,z+d/2+1,w*.25,h*.57,3,c,mat);world.box(x+w*.27,h*.57+8,z+d/2+1,w*.25,1.2,3.5,stone,CONCRETE);}
-  let top=7+h,tw=w*(split<1?(variant===0?.72:variant===1?.84:variant===2?.55:.78):.8),td=d*.72;
-  world.box(x,top,z,tw,2,td,metal,[.4,.5,0,0]);
-  if(variant===0||variant===2){world.box(x,top+2,z,tw*.52,6,td*.5,[.24,.28,.28],CONCRETE);for(let j=-1;j<=1;j++)world.box(x+j*tw*.12,top+8,z,3,2,6,[.32,.35,.33],CONCRETE);}
-  if(variant===1){for(let side2 of [-1,1])world.rod([x+side2*tw*.43,top+2,z],[x+side2*tw*.43,top+9,z],.3,metal,[.4,.6,0,0]);world.rod([x-tw*.43,top+9,z],[x+tw*.43,top+9,z],.3,metal,[.4,.6,0,0]);}
-  if(variant===3)world.rod([x,top+2,z],[x,top+12,z],.3,metal,[.4,.55,0,0]);
+  for(let xx=x-frontageW/2+4;xx<x+frontageW/2-.6;xx+=variant%2?10:13)world.box(xx,8,z+d/2+.25,.6,h*split-2,.5,metal,[.4,.55,0,0]);
+  for(let y=22;y<h*split;y+=variant%2?19:27)world.box(x,y,z+d/2+.3,frontageW,.55,.6,stone,CONCRETE);
+  if(variant===1||variant===3){world.box(x+frontageW*.27,8,z+d/2+1,frontageW*.25,h*.57,3,c,mat);world.box(x+frontageW*.27,h*.57+8,z+d/2+1,frontageW*.25,1.2,3.5,stone,CONCRETE);}
  }
  let detailed=Math.abs(x)<2400&&(row<3||(side<0&&x>-1800&&x<900&&row<7));
  if(detailed){urbanStats.detailed++;cityDetail.frontages++;
@@ -576,17 +619,17 @@ for(let side of [-1,1])for(let row=0;row<10;row++)for(let col=0;col<62;col++){
  // Raised footway follows each inland street frontage. It stops short of junctions.
  if(side<0&&row>=2&&row<7&&x>-1800&&x<900){
   let frontage=z+d/2;
-  world.box(x,8.07,frontage+2.0,w,.16,4.0,[.26,.27,.25],CONCRETE);
-  world.box(x,8.07,frontage+4.65,w,.22,.35,[.43,.43,.39],CONCRETE);
-  for(let tx=x-w/2+6;tx<x+w/2;tx+=6){
+  world.box(x,8.07,frontage+2.0,frontageW,.16,4.0,[.26,.27,.25],CONCRETE);
+  world.box(x,8.07,frontage+4.65,frontageW,.22,.35,[.43,.43,.39],CONCRETE);
+  for(let tx=x-frontageW/2+6;tx<x+frontageW/2;tx+=6){
    world.box(tx,8.235,frontage+2,.045,.012,3.7,[.17,.18,.17],[1,0,0,0]);
   }
   // A discreet threshold joins each doorway to the footway.
-  for(let tx=x-w/2+6;tx<x+w/2-3;tx+=12)
+  for(let tx=x-frontageW/2+6;tx<x+frontageW/2-3;tx+=12)
    world.box(tx+2.8,8.235,frontage+.8,2.2,.04,1.2,[.35,.35,.32],CONCRETE);
  }
  // Shop modules, projecting striped awnings and recessed glazed doors.
- for(let xx=x-w/2+6;xx<x+w/2-3;xx+=12){let idx=(col+Math.floor(xx/12)+row+1000)%4;
+ for(let xx=x-frontageW/2+6;xx<x+frontageW/2-3;xx+=12){let idx=(col+Math.floor(xx/12)+row+1000)%4;
   world.box(xx,7.1,z+d/2+.3,10,4.2,.5,[.035,.075,.08],[.2,.25,0,0]);
   world.box(xx-2.5,8.4,z+d/2+.58,3.7,2.5,.12,[.28,.23,.15],[.7,.05,.12,0]);
   world.box(xx+2.8,8.1,z+d/2+.7,1.8,3.4,.12,[.08,.13,.14],[.3,.3,0,0]);
@@ -596,27 +639,24 @@ for(let side of [-1,1])for(let row=0;row<10;row++)for(let col=0;col<62;col++){
   for(let dx of [-4.7,0,4.7])world.box(xx+dx,7.2,z+d/2+.65,.16,3.8,.16,[.44,.45,.4],[.3,.7,0,0]);cityDetail.awnings++;
  }
  // Side elevations have real balcony depth and AC units, not only front texture.
- for(let flank of [-1,1])for(let y=18;y<Math.min(h,95);y+=14){let xx=x+flank*(w/2+.7);world.box(xx,y,z,2.6,.35,d*.55,[.42,.42,.36],CONCRETE);world.box(xx+flank*1.2,y+.35,z,.12,1.2,d*.55,[.25,.32,.32],[.3,.6,0,0]);world.box(xx,y+2,z-d*.18,1.8,1.1,2,[.48,.48,.42],CONCRETE);cityDetail.balconies++;}
+ for(let flank of [-1,1])for(let y=18;y<Math.min(h*split,95);y+=14){let xx=x+flank*(w/2+.7);world.box(xx,y,z,2.6,.35,d*.55,[.42,.42,.36],CONCRETE);world.box(xx+flank*1.2,y+.35,z,.12,1.2,d*.55,[.25,.32,.32],[.3,.6,0,0]);world.box(xx,y+2,z-d*.18,1.8,1.1,2,[.48,.48,.42],CONCRETE);cityDetail.balconies++;}
 
-  // Setback roof storey and plant rooms interrupt identical box silhouettes.
-  world.box(x,7+h,z,w*.72,6,d*.7,c,mat);
-  for(let k=0;k<3;k++){let xx=x-w*.25+k*w*.24;world.box(xx,h+13,z,6,3,9,[.23,.26,.26],CONCRETE);for(let v=-2;v<=2;v+=2)world.box(xx+v,h+16,z,.6,.25,7,[.08,.1,.11],[.6,.6,0,0]);}
   if(res){
-   for(let y=14;y<h;y+=9)for(let xx=x-w*.32;xx<x+w*.4;xx+=12){
+   for(let y=14;y<h*split;y+=9)for(let xx=x-frontageW/2+4;xx<=x+frontageW/2-4;xx+=12){
     world.box(xx,y,z+d/2+1.8,8,.45,3.6,[.45,.43,.36],CONCRETE);
     world.box(xx,y+.45,z+d/2+3.5,8,1,.18,[.24,.27,.27],[.5,.6,0,0]);
     world.box(xx+2.6,y+2.3,z+d/2+.7,1.5,.9,1.1,[.44,.45,.4],CONCRETE);
    }
-   world.box(x-w*.25,h+13,z-d*.2,8,8,9,[.3,.32,.29],CONCRETE);
+
   }else if(stone){
-   for(let xx=x-w/2+3;xx<x+w/2;xx+=10)world.box(xx,7,z+d/2+.4,1.2,h,.8,[.51,.46,.36],CONCRETE);
-   for(let y=20;y<h;y+=18)world.box(x,y,z+d/2+.5,w,1,1,[.47,.43,.35],CONCRETE);
-  }else{world.box(x-w*.35,7,z+d/2+.4,2,h,.8,[.39,.44,.44],[.35,.7,0,0]);}
+   for(let xx=x-frontageW/2+3;xx<x+frontageW/2-.6;xx+=10)world.box(xx,7,z+d/2+.4,1.2,h*split,.8,[.51,.46,.36],CONCRETE);
+   for(let y=20;y<h*split;y+=18)world.box(x,y,z+d/2+.5,frontageW,1,1,[.47,.43,.35],CONCRETE);
+  }else{world.box(x-frontageW*.35,7,z+d/2+.4,2,h*split,.8,[.39,.44,.44],[.35,.7,0,0]);}
   // Shop plinths and sheltered entrances face the local street.
-  world.box(x,7,z+d/2-1,w,5,1,[.14,.18,.18],BUILD);
-  world.box(x,13.3,z+d/2+1,w+2,.35,3,[.32,.34,.31],CONCRETE);
+  world.box(x,7,z+d/2-1,frontageW,5,1,[.14,.18,.18],BUILD);
+  world.box(x,13.3,z+d/2+1,frontageW+2,.35,3,[.32,.34,.31],CONCRETE);
  }
- if(rooftopBeacon)world.box(x,h+15,z,1,2,1,[.6,.12,.04],[.4,.1,1,0]);
+
  if(replaceWest){
   // The replacement geometry adds no further random calls.
   world.a.length=westSnapshot.vertices;collisionBoxes.length=westSnapshot.boxes;

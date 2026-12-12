@@ -22,3 +22,23 @@ test('Mid-Levels shafts fit their lots and leave visible gaps above the podium',
  }
  assert.ok(heights.size>20);
 });
+
+test('Hillside balconies meet their bay walls and repeat at the residential floor pitch',()=>{
+ const bays=[],slabs=[];
+ const world={
+  box(x,y,z,w,h,d,c,m){if(m[3]===7&&d===2.25)bays.push({x,y,z,h,d});},
+  quad(a,b,c,d){if(a[1]===b[1]&&b[2]>a[2])slabs.push({x:(a[0]+d[0])/2,y:a[1],back:b[2]});}
+ };
+ const ctx=vm.createContext({world,CONCRETE:[],bounds(){},shopSign(){},urbanStats:{residential:0,detailed:0},cityDetail:{frontages:0}});
+ vm.runInContext(source.slice(source.indexOf('function midLevelsParcel'),source.indexOf('const cityPaint')),ctx);
+ ctx.midLevelsParcel(0,0,110,120,4,25);
+ assert.ok(bays.length>=4);
+ for(const bay of bays){
+  const floors=slabs.filter(s=>Math.abs(s.x-bay.x)<1e-6);
+  assert.equal(floors.length,Math.round(bay.h/3.15)-1);
+  floors.forEach((slab,i)=>{
+   assert.ok(Math.abs(slab.back-(bay.z-bay.d/2))<1e-6);
+   assert.ok(Math.abs(slab.y-bay.y-(i+1)*3.15)<1e-6);
+  });
+ }
+});
