@@ -38,3 +38,36 @@ test('paired trains dwell, pass on separate tracks and stay above the hillside',
   assert.ok(distance(a.pos,b.pos)>13 && distance(a.pos,b.pos)<15);
  }
 });
+
+test('Kowloon ridge layers sit beyond the city and taper away behind it',()=>{
+ const {kowloon}=VictoriaPeak;
+ for(let x=-6400;x<=6400;x+=80){
+  assert.equal(kowloon(x,2780),0);
+  assert.equal(kowloon(x,5250),0);
+  for(let j=0;j<=26;j++)assert.ok(Number.isFinite(kowloon(x,2780+j*95)));
+ }
+ assert.ok(kowloon(560,3445)>kowloon(1520,3445)+150);
+ assert.ok(kowloon(-2400,3920)>kowloon(-2400,3445));
+});
+
+test('foothill terraces fill gentle blocks, leave steep gaps and clear the road grid',()=>{
+ const {foothillParcel}=VictoriaPeak;
+ const levels=new Set();
+ let upper=0;
+ for(let row=6;row<=8;row++)for(let col=0;col<62;col++){
+  const x=-4400+col*142,z=-775-55*Math.sin(x*.0011)-25*Math.sin(x*.0029)-row*152;
+  const world={quad(){},tri(){},box(tx,y,tz,w,h,d,c,m){
+   assert.ok(Math.abs(tx-x)+w/2<=60&&Math.abs(tz-z)+d/2<=62);
+   if(m[3]===7&&w>=24){
+    levels.add(h);
+    for(const dx of [-w/2,w/2])for(const dz of [-d/2,d/2])
+     assert.ok(y>=ground(tx+dx,tz+dz));
+   }
+  }};
+  const built=foothillParcel({world,bounds(){}},x,z,row,col);
+  if(row<8)assert.ok(built>0);
+  else upper+=built;
+ }
+ assert.ok(upper>20&&upper<100);
+ assert.ok(levels.size>24);
+});

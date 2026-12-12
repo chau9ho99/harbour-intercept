@@ -23,7 +23,7 @@ globalThis.VictoriaPeak=(()=>{
  // Blend the hillside around the funicular cutting so the tram climbs a
  // continuous grade, including at the seams of the coarse terrain mesh.
  function gradeCut(x,z,terrain){
-  if(x< -1330||x> -240||z< -2590||z> -1780)return terrain;
+  if(x< -1340||x> -220||z< -2630||z> -1740)return terrain;
   let closest=Infinity,along=0;
   for(let i=1;i<alignment.length;i++){
    const [ax,az]=alignment[i-1],[bx,bz]=alignment[i],dx=bx-ax,dz=bz-az;
@@ -33,32 +33,63 @@ globalThis.VictoriaPeak=(()=>{
   }
   const travel=Math.min(1,Math.max(0,(along-28)/(stations.at(-1)-48)));
   const grade=396-377*(travel*.72+.28*smooth(travel));
-  return terrain+(grade-terrain)*(1-smooth((closest-50)/105));
+  return terrain+(grade-terrain)*(1-smooth((closest-28)/166));
+ }
+ // Smooth, repeatable relief in metres, independent of the city generator.
+ function noise(x,z){
+  const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j);
+  function sample(a,b){
+   let n=Math.imul(a,374761393)+Math.imul(b,668265263);
+   n=Math.imul(n^(n>>>13),1274126177);
+   return (n^(n>>>16))/2147483648;
+  }
+  return (1-v)*((1-u)*sample(i,j)+u*sample(i+1,j))+
+   v*((1-u)*sample(i,j+1)+u*sample(i+1,j+1));
+ }
+ // North-facing spurs run downhill, with narrow ravines between them.
+ function relief(x,z){
+  const bend=x+83*noise(x/390,z/345)+z*.21;
+  return 46*noise(bend/255,z/460)+22*noise(bend/109,z/215)
+   +9*noise(x/72,z/88)-32*(1-Math.abs(noise(bend/140,z/320)))**5;
+ }
+ // Compressed northern skyline, outside the flight boundary. The ridges
+ // overlap at different depths so the saddles shift with the viewpoint.
+ function kowloon(x,z){
+  const front=smooth((z-2780)/560);
+  const back=smooth((z-3360)/570);
+  const crest=(cx,w,h)=>h*Math.exp(-(((x-cx)/w)**2));
+  const near=135+crest(-1910,780,217)+crest(150,900,208)
+   +crest(635,330,117)+crest(540,109,74)+crest(2820,678,405)+crest(3950,480,190);
+  const far=235+crest(-2400,1300,466)+crest(-390,840,190)+crest(1650,830,256);
+  const fold=relief(x,z);
+  return Math.max(front*(near+fold)*smooth((4220-z)/780),
+   back*(far+fold*1.4)*smooth((5250-z)/1290),0);
  }
  function height(x,z){
   const depth=-z-1750;
   if(depth<=0)return 0;
   const fade=smooth(depth/1150);
   const peaks=300*Math.exp(-(((x+950)/510)**2))+195*Math.exp(-(((x-300)/580)**2))+130*Math.exp(-(((x+2200)/480)**2));
-  const folds=40*Math.sin(x*.0025+z*.0006)+24*Math.sin(x*.0051-z*.0008);
-  const gullies=48*Math.max(0,Math.sin(x*.004+z*.0014))**4;
-  const detail=12*Math.sin(x*.011+z*.009)+7*Math.sin(x*.019-z*.016);
-  const background=fade*Math.max(0,85+peaks+folds-gullies+detail);
-  const dx=(x-summit[0])/660,dz=(z-summit[1])/455;
+  const background=fade*(140+peaks+69*noise(x/675,z/490));
+  const radius=Math.hypot(x-summit[0],z-summit[1]);
+  const shoulder=smooth((radius-22)/225);
+  const dx=(x-summit[0]+shoulder*85*noise(x/370,z/350))/685;
+  const dz=(z-summit[1]+shoulder*66*noise(x/270,z/390))/475;
   const ridge=552*Math.exp(-(dx*dx+dz*dz))*smooth(depth/560);
-  const terrain=Math.max(background,ridge);
+  const terrain=Math.max(58*fade,Math.min(552,Math.max(background,ridge)+
+   shoulder*smooth(depth/465)*relief(x,z)));
   const distance=Math.hypot((x-gap[0])/190,(z-gap[1])/155);
   const graded=gradeCut(x,z,terrain);
   return graded+(396-graded)*(1-smooth((distance-.43)/.35));
  }
  // Sample the same diagonal and grid spacing as the rendered island mesh.
- function ground(x,z){
+ function ground(x,z,sample=height){
   if(z>=-1750||z< -4270||Math.abs(x)>6500)return 0;
   const w=x>=-1950&&x< -195?32.5:65,d=z<=-1750&&z> -2870?35:70;
   const west=Math.floor(x/w)*w,north=-1750-Math.floor((-1750-z)/d)*d;
-  const u=(x-west)/w,v=(north-z)/d,a=height(west,north),c=height(west+w,north-d);
-  return u>=v?a*(1-u)+height(west+w,north)*(u-v)+c*v:
-   a*(1-v)+height(west,north-d)*(v-u)+c*u;
+  const u=(x-west)/w,v=(north-z)/d,a=sample(west,north),c=sample(west+w,north-d);
+  return u>=v?a*(1-u)+sample(west+w,north)*(u-v)+c*v:
+   a*(1-v)+sample(west,north-d)*(v-u)+c*u;
  }
  // Upper terminus to the lower hillside. The passing loop and both trains
  // sample the same plan alignment. Distances include the rise between sleepers.
@@ -130,6 +161,91 @@ globalThis.VictoriaPeak=(()=>{
   }
   return b.mesh();
  }
+ // Fit small stepped plots to the downhill side of each street block.
+ function foothillParcel({world,bounds},x,z,row,col){
+  const stone=[.84,.06,0,0],tile=[.78,.08,0,7],glass=[.28,.31,0,0];
+  const trim=[.58,.56,.49],plinth=[.33,.32,.285],foliage=[.94,0,0,22];
+  const paints=[
+   [[.68,.63,.53],[.34,.31,.25]],[[.54,.63,.59],[.16,.32,.29]],
+   [[.68,.51,.41],[.42,.25,.18]],[[.57,.59,.61],[.24,.32,.38]],
+   [[.65,.61,.54],[.33,.39,.36]],[[.54,.46,.39],[.29,.255,.23]]];
+  const parcelSeed=Math.imul(col+1,73856093)^Math.imul(row+1,19349663);
+  const key=(parcelSeed^(parcelSeed>>>13))>>>0,level=(a,b)=>Math.max(8.06,ground(a,b));
+  const count=row===8&&key%3===0?1:2;
+  let built=0;
+  for(let i=0;i<count;i++){
+   const n=key+i*(17+key%15),tx=x+(count===1?0:i?27:-27);
+   const w=24+2*(n%5),d=20+3*(n%3),pw=w+10,pd=d+17;
+   // Try the upper terrace first. On steeper sites move down towards the road.
+   for(const offset of [row===8?15:(n%5-2)*12,31]){
+    const tz=z+offset;
+    if(track.some(p=>Math.abs(p.x-tx)<pw/2+12&&Math.abs(p.z-tz)<pd/2+12))continue;
+    const heights=[level(tx,tz)];
+    for(const a of [-1,0,1])for(const b of [-1,0,1])heights.push(level(tx+a*pw/2,tz+b*pd/2));
+    const bottom=Math.min(...heights)-.4,top=Math.max(...heights);
+    if(top-bottom>14||top>58)continue;
+    const deck=Math.max(top+1.2,bottom+5.6+n%4);
+    const [paint,accent]=paints[(key+(key%3?0:i))%paints.length];
+    const floors=row===8?5+n%10:row===7?10+n%19:16+n%24;
+    const h=floors*3.15,front=tz+d/2;
+    // Stone retaining terrace with a shaded entrance and planted front edge.
+    world.box(tx,bottom,tz,pw,deck-bottom,pd,plinth,stone);
+    bounds(tx,tz,pw,deck-bottom,pd,bottom);
+    world.box(tx,deck-3.9,tz+pd/2+.12,pw*.61,3,.32,[.067,.112,.115],glass);
+    world.box(tx,deck-.9,tz+pd/2+.8,pw*.75,.32,2,trim,stone);
+    world.box(tx,deck,front+6.3,pw-2,.72,3,[.095,.225,.09],foliage);
+    world.box(tx,deck,tz,w,h,d,paint,tile);
+    if(h<=20)bounds(tx,tz,w,h,d,deck);
+    // Projecting window bays flank a recessed band of balconies.
+    for(const side of [-1,1]){
+     world.box(tx+side*w*.325,deck,front+1.4,w*.28,h,3.2,accent,tile);
+     world.box(tx+side*(w/2-.6),deck,tz,1.6,h+.6,d*.78,trim,stone);
+    }
+    const half=w*.18;
+    for(let f=1;f<floors;f++){
+     const y=deck+f*3.15;
+     world.quad([tx-half,y,front],[tx-half,y,front+2.6],[tx+half,y,front+2.6],[tx+half,y,front],trim,stone);
+     world.quad([tx-half,y,front+2.6],[tx+half,y,front+2.6],[tx+half,y+1,front+2.6],[tx-half,y+1,front+2.6],f%4?[.131,.23,.24]:trim,glass);
+    }
+    // Rear service spine and stair head break the roofline from above.
+    const side=n%2?1:-1;
+    world.box(tx+side*w*.19,deck,tz-d/2-1,w*.32,h+3.6,4,accent,stone);
+    world.box(tx,deck+h,tz,w+.65,.52,d+.65,trim,stone);
+    world.box(tx-side*w*.18,deck+h+.52,tz,w*.27,2+n%4,d*.38,plinth,stone);
+    // On flat sites reserve the deeper side of the lot for a shared court
+    // or a planted courtyard. Leave the uphill sites open to the tree belt.
+    if(row<8){
+     const side=offset<0?1:-1,cz=z+side*39;
+     const clear=Math.abs(cz-tz)-pd/2;
+     if(clear>16&&level(tx,cz-15)<8.4&&level(tx,cz+15)<8.4){
+      const court=n%5===0;
+      world.box(tx,8.08,cz,39,.44,30,trim,stone);
+      world.box(tx,8.52,cz,34,.13,25,[.105,.235,.105],foliage);
+      if(court){
+       world.box(tx,8.65,cz,28,.07,15,[.12,.295,.285],stone);
+       for(const dx of [-13.9,0,13.9])world.box(tx+dx,8.72,cz,.13,.035,15,trim,stone);
+       for(const dz of [-7.4,7.4])world.box(tx,8.72,cz+dz,28,.035,.13,trim,stone);
+      }else{
+       world.box(tx,8.65,cz,34,.12,2.6,trim,stone);
+       world.box(tx,8.65,cz,2.8,.14,25,trim,stone);
+       for(const dx of [-11,11])for(const dz of [-7,7]){
+        const px=tx+dx,pz=cz+dz,r=2.4+(n+dx+dz+20)%3;
+        world.box(px,8.65,pz,.5,4,.5,plinth,stone);
+        for(let j=0;j<5;j++){
+         const edge=(k,t)=>[px+r*t*Math.cos(k*Math.PI*.4),t===1?13.2:11.35,pz+r*t*Math.sin(k*Math.PI*.4)];
+         world.quad(edge(j,.66),edge(j,1),edge(j+1,1),edge(j+1,.66),[.05,.142,.063],foliage);
+         world.tri(edge(j,1),[px,13.2+r*.62,pz],edge(j+1,1),[.075,.2,.074],foliage);
+        }
+       }
+      }
+     }
+    }
+    built++;
+    break;
+   }
+  }
+  return built;
+ }
  function build({world,landmark,bounds}){
   const [x,z]=gap, stone=[.56,.55,.49],blue=[.11,.24,.25],steel=[.28,.49,0,0],mat=[.72,.13,0,0];
   const box=(...args)=>world.box(...args),rod=(a,b,r,col)=>world.rod(a,b,r,col,steel);
@@ -195,11 +311,13 @@ globalThis.VictoriaPeak=(()=>{
   for(const dx of [-16,0,16])box(x+dx,396.2,z-30.3,.38,5.8,.38,stone,mat);
   for(let j=0;j<4;j++)box(x-24+j*12,409.85,z-54,9,.35,6,[.23,.29,.23],mat);
   // Short uphill tram approach. The rails share the terrain sampler with the paths.
+  const roads=[];
   function path(points,width,lift,col){
    for(let i=1;i<points.length;i++){
     const [ax,az]=points[i-1],[bx,bz]=points[i],dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
     const sx=-dz*width/(2*length),sz=dx*width/(2*length),steps=Math.ceil(length/6);
     const at=(j,side)=>{const xx=ax+dx*j/steps+side*sx,zz=az+dz*j/steps+side*sz;return [xx,ground(xx,zz)+lift,zz];};
+    for(let j=0;j<=steps;j++)roads.push([ax+dx*j/steps,az+dz*j/steps,width]);
     for(let j=0;j<steps;j++)world.quad(at(j,-1),at(j,1),at(j+1,1),at(j+1,-1),col,mat);
    }
   }
@@ -293,32 +411,51 @@ globalThis.VictoriaPeak=(()=>{
   }
   for(const row of [homes.slice(0,5),homes.slice(5,10),homes.slice(10)])
    path(row.map(([u,v,w,d])=>[u+12,v-d/2-10]),5.7,.36,[.23,.24,.22]);
-  // Grouped tree crowns give the approaching slope depth without extra draw calls.
-  for(let i=0;i<220;i++){
-   const u=(i*.618033989)%1,v=(i*.414213562)%1,xx=sx-350+u*1040,zz=sz+20+v*495;
-   if(Math.hypot((xx-x)/148,(zz-z)/178)<1||
-      homes.some(([hx,hz,w,d])=>Math.abs(xx-hx)<w/2+10&&Math.abs(zz-hz)<d/2+12)||
-      track.some(p=>Math.abs(xx-p.x)<12&&Math.abs(zz-p.z)<12))continue;
-   const y=ground(xx,zz),radius=3+5*((i*.73205)%1);
-   // Rounded broadleaf crowns with interpolated normals. Two offset lobes
-   // share a palette but break the repetitive pointed silhouette on the ridge.
-   for(let lobe=0;lobe<2;lobe++){
-    const r=radius*(lobe?.68:1),cx=xx+lobe*r*Math.cos(i),cz=zz+lobe*r*Math.sin(i);
-    const cy=y+radius*.58+lobe*r*.32;
-    const point=(row,j)=>{
-     const lat=-Math.PI/2+Math.PI*row/5,lon=(j%9)*Math.PI*2/9+i;
-     const nx=Math.cos(lat)*Math.cos(lon),ny=Math.sin(lat),nz=Math.cos(lat)*Math.sin(lon);
-     const shape=1+.09*Math.sin(3*lon+i)*Math.cos(lat);
-     return [cx+r*nx*shape,cy+r*.79*ny,cz+r*nz*shape,nx,ny,nz,0,0,
-      .08,.15+(i%5)*.006,.073,.95,.02,0,22];
+  // Overlapping crowns with smoothly shaded sides. A low triangle count lets
+  // the groves continue down the foothills and along both shoulders.
+  // Avoid recomputing the tram grade at four grid corners for every crown.
+  const gridCache=new Map();
+  function cachedHeight(x,z){
+   const key=x*2+z*32768;
+   if(!gridCache.has(key))gridCache.set(key,height(x,z));
+   return gridCache.get(key);
+  }
+  let seed=9147;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(let i=0;i<540;i++){
+   const fringe=i>=410;
+   const gx=fringe?-4400+random()*8800:sx-590+random()*1890;
+   const gz=fringe?-2100+random()*230:sz-160+random()*745;
+   const count=4+Math.floor(6*random()),shade=random();
+   for(let lobe=0;lobe<count;lobe++){
+    const angle=lobe*2.4,spread=7*Math.sqrt(lobe);
+    const xx=gx+spread*Math.cos(angle),zz=gz+spread*Math.sin(angle);
+    const r=4.2+random()*5.6;
+    if(Math.hypot(xx-sx,zz-sz)<21||Math.hypot((xx-x)/67,(zz-z)/95)<1||
+      homes.some(([hx,hz,w,d])=>Math.abs(xx-hx)<w/2+r+2&&Math.abs(zz-hz)<d/2+r+5)||
+      roads.some(([a,b,width])=>Math.hypot(xx-a,zz-b)<r+width*.5+1)||
+      track.some(p=>Math.abs(xx-p.x)<r+6&&Math.abs(zz-p.z)<r+6))continue;
+    const y=ground(xx,zz,cachedHeight);
+    if(y<36||y<68&&zz>-2120)continue;
+    const tone=.74+.44*shade+.12*random();
+    const point=(dx,dy,dz,ny,light)=>{
+     const scale=Math.hypot(dx,ny,dz),k=tone*light;
+     return [xx+dx*r,y+dy*r,zz+dz*r,dx/scale,ny/scale,dz/scale,0,0,
+      (.047+.035*shade)*k,.158*k,.069*k,.96,.01,0,22];
     };
-    for(let row=0;row<5;row++)for(let j=0;j<9;j++){
-     const a=point(row,j),b=point(row,j+1),c=point(row+1,j+1),d=point(row+1,j);
-     if(row>0)world.a.push(...a,...d,...b);
-     if(row<4)world.a.push(...b,...d,...c);
+    const crown=point(.12,1.42,-.09,1,1.2),low=[],high=[];
+    for(let j=0;j<5;j++){
+     const a=j*Math.PI*.4+i,dx=Math.cos(a),dz=Math.sin(a);
+     low.push(point(dx*.76,-.43,dz*.76,-.35,.38));
+     high.push(point(dx,.68+random()*.23,dz,.45,.89));
+    }
+    for(let j=0;j<5;j++){
+     const k=(j+1)%5;
+     world.a.push(...low[j],...high[j],...low[k],...low[k],...high[j],...high[k],
+      ...high[j],...crown,...high[k]);
     }
    }
   }
  }
- return {height,ground,build,carriage,tramState};
+ return {height,ground,kowloon,foothillParcel,build,carriage,tramState};
 })();
