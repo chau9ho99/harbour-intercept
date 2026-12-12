@@ -1,8 +1,102 @@
 'use strict';
 // Reference-led first waterfront pass. Coordinates fit the game's interpreted harbour.
 globalThis.HarbourTST={
- reserved(x,z,w=0,d=0){return x+w/2>80&&x-w/2<1450&&z+d/2>900&&z-d/2<1770;},
- shore(x){const pts=[[-700,945.2036561],[-550,1240],[-300,1240],[80,1240],[180,1120],[300,1080],[420,985],[540,930],[700,930],[820,950],[980,950],[1100,925],[1270,955],[1450,1020],[1600,1005]];if(x<-700||x>1600)return 930+80*Math.sin(x*.0008+.5);for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){let a=pts[i-1],b=pts[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}},
+ // West Kowloon occupies the projecting headland west of the typhoon shelter.
+ westReserved(x,z,w=0,d=0){
+  return x+w/2>-1935&&x-w/2<-630&&z+d/2>700&&
+   (z-d/2<1195||(x+w/2>-1600&&x-w/2<-1080&&z-d/2<1550));
+ },
+ buildWest({world,landmark,bounds}){
+  const stone=[.88,.04,0,0],glass=[.24,.36,0,0],leaf=[.93,0,0,22];
+  const tile=[.51,.48,.4],dark=[.044,.095,.11],green=[.15,.34,.105];
+  const box=(...args)=>world.box(...args);
+  const shore=x=>this.shore(x);
+  // Strips share the seawall's 15 m stations. Winding paths frame open lawns.
+  const path=x=>shore(x)+78+23*Math.sin(x*.017)+12*Math.cos(x*.029);
+  function strip(x,a,b,y,c,m){
+   world.quad([x,y,a(x)],[x,y,b(x)],[x+15,y,b(x+15)],[x+15,y,a(x+15)],c,m);
+  }
+  function grove(x,z,r){
+   box(x,8.1,z,.55,r+2,.55,[.19,.12,.07],stone);
+   const point=(j,h,k)=>[x+r*k*Math.cos(j*Math.PI/3),10+r*h,z+.86*r*k*Math.sin(j*Math.PI/3)];
+   for(let j=0;j<6;j++){
+    const a=point(j,.53,.68),b=point(j,1.19,1),c=point(j+1,1.19,1),d=point(j+1,.53,.68);
+    world.quad(a,b,c,d,[.045,.15,.052],leaf);
+    world.tri(b,point(0,1.92,0),c,[.095,.24,.058],leaf);
+   }
+  }
+  for(let x=-1830;x<-690;x+=15){
+   strip(x,shore,t=>shore(t)+22,8.34,tile,stone);
+   strip(x,t=>shore(t)+22,()=>1160,8.24,green,leaf);
+   strip(x,path,t=>path(t)+7,8.46,[.59,.53,.4],stone);
+   strip(x,t=>shore(t)+1,t=>shore(t)+2,8.65,[.72,.69,.58],stone);
+   const a=[x,9.56,shore(x)+1.5],b=[x+15,9.56,shore(x+15)+1.5];
+   world.rod(a,b,.095,dark,glass);
+   for(let j=0;j<15;j+=5)box(x+j,8.34,shore(x+j)+1.5,.14,1.22,.14,dark,glass);
+   if(x%45===0){
+    box(x,8.34,shore(x)+16,.22,5.4,.22,dark,glass);
+    box(x,13.74,shore(x)+16,1.3,.22,.65,tile,stone);
+    box(x+5,8.34,shore(x+5)+17,3,.52,.8,[.31,.18,.082],stone);
+   }
+   if(x%60!==0)grove(x,shore(x)+31+5*Math.sin(x),4+1.8*Math.cos(x*.08));
+   if(x<-810&&x>-1635)grove(x,path(x)+18+7*Math.sin(x),5.5+1.6*Math.cos(x));
+  }
+  // Access road behind the park is separated from the promenade by the museums.
+  box(-1260,8.07,1176,1260,.2,30,[.1,.11,.11],[.9,0,0,19]);
+  for(let x=-1875;x<-630;x+=15)box(x,8.3,1176,7,.05,.28,tile,stone);
+  for(const x of [-1635,-1425,-1125,-915]){
+   const start=shore(x)+19;
+   box(x,8.25,(start+1160)/2,10,.32,1160-start,tile,stone);
+   for(let z=990;z<1160;z+=16)grove(x+12,z,5+Math.sin(z));
+  }
+  // Palace Museum: a widening bronze vessel, offset upper lip and recessed entry.
+  box(-1730,8.2,1015,172,.46,200,tile,stone);
+  box(-1730,8.66,1015,90,12,84,dark,glass);
+  bounds(-1730,1015,90,12,84,8.66);
+  const gold=[.63,.39,.17],bronze=[.36,.185,.074];
+  function rim(y,w,d,shift,c){
+   const corners=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([i,j])=>[-1730+shift+i*w/2,y,1015+j*d/2]);
+   if(c){
+    for(let j=0;j<4;j++){
+     const k=(j+1)%4;
+     world.quad(lower[j],lower[k],corners[k],corners[j],c,stone);
+    }
+    bounds(-1730+shift,1015,w,y-lower[0][1],d,lower[0][1]);
+   }
+   return corners;
+  }
+  let lower=rim(20.66,100,92,0);
+  for(const spec of [[41,111,100,3,gold],[43,111,100,3,bronze],[65,129,115,7,gold],[68,130,116,7,bronze]])lower=rim(...spec);
+  world.quad(...lower,tile,stone);
+  box(-1723,68,1015,80,1,64,bronze,stone);
+  for(let i=-9;i<=9;i++)world.rod([-1730+i*5,20.66,969],[-1723+i*6.6,68,956.8],.26,bronze,stone);
+  landmark('香港故宮文化博物館',[-1723,70,1015],61);
+  // M+ horizontal galleries and dark ceramic screen facing Victoria Harbour.
+  const jade=[.065,.166,.153];
+  box(-1300,8.24,1054,222,.55,177,tile,stone);
+  box(-1300,8.79,1054,164,9,87,dark,glass);
+  bounds(-1300,1054,164,9,87,8.79);
+  box(-1300,17.79,1054,196,15,110,jade,stone);
+  bounds(-1300,1054,196,15,110,17.79);
+  box(-1300,32.79,1054,152,45,23,jade,stone);
+  box(-1300,36,1042,147,39,1.1,[.033,.081,.095],glass);
+  for(let i=-72;i<=72;i+=3)box(-1300+i,35,1041.25,.42,41,.6,[.16,.29,.245],stone);
+  for(let y=38;y<76;y+=4)box(-1300,y,1066,151,1.45,1.2,dark,glass);
+  for(let i=-93;i<98;i+=6)box(-1300+i,17.79,998.7,.64,15,.75,[.12,.245,.2],stone);
+  // Inlaid M+ mark on the western end of the screen.
+  const ivory=[.75,.77,.68];
+  for(const [a,b] of [[[0,0],[0,15]],[[0,15],[6,6]],[[6,6],[12,15]],[[12,15],[12,0]],[[16,10],[26,10]],[[21,5],[21,15]]])
+   world.rod([-1363+a[0],53+a[1],1040],[-1363+b[0],53+b[1],1040],1.23,ivory,stone);
+  landmark('M+ 博物館',[-1300,79,1054],70);
+  // Freespace black box and the staggered performance halls to the east.
+  for(const [x,z,w,h,d,c] of [[-1520,1040,94,22,64,[.075,.085,.08]],[-1030,1080,144,24,100,tile],[-1050,1085,74,51,59,[.48,.31,.19]],[-983,1072,34,38,65,bronze],[-807,1110,110,34,75,[.55,.55,.5]]]){
+   box(x,8.24,z,w,h,d,c,stone);
+   if(x===-1520)landmark('自由空間',[x,h+10,z],h);
+   box(x,8.24+h,z,w*.81,.64,d*.8,[.28,.29,.26],stone);
+  }
+ },
+ reserved(x,z,w=0,d=0){return this.westReserved(x,z,w,d)||x+w/2>80&&x-w/2<1450&&z+d/2>900&&z-d/2<1770;},
+ shore(x){const pts=[[-1980,930+80*Math.sin(-1980*.0008+.5)],[-1890,1050],[-1830,825],[-1725,766],[-1485,765],[-1050,819],[-795,883],[-690,945],[-550,1240],[-300,1240],[80,1240],[180,1120],[300,1080],[420,985],[540,930],[700,930],[820,950],[980,950],[1100,925],[1270,955],[1450,1020],[1600,1005]];if(x<-1980||x>1600)return 930+80*Math.sin(x*.0008+.5);for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){let a=pts[i-1],b=pts[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}},
  build({world:world,northshore,landmark:label,bounds:solid}){
  // Each landmark uses an explicit metre-like local scale around its footprint centre.
  let origin=[0,8.4,0],scale=[1,1,1],offset=[0,0,0];

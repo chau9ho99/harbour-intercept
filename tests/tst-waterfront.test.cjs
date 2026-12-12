@@ -15,8 +15,8 @@ test('authored waterfront reserve excludes generic buildings and roads',()=>{ass
 test('study camera names, view indices and buttons stay aligned',()=>{
  const start=s.indexOf('let views=')+'let views='.length,end=s.indexOf(';if(studyView===50)',start);
  const views=vm.runInNewContext(s.slice(start,end),{streetSamples:[[0,0,0,0]],shoreline:()=>-630});
- assert.equal(views.length,67);assert.equal(views[50],null);assert.equal(views[51][0][2],670);
- const html=fs.readFileSync('index.html','utf8');for(const id of ['spotTramRide','spotPeak','spotTerrace','spotDockside','spotFerryBoat','spotBusTerminus','spot1881','spotInland','spotK11','spotPeninsula','spotTST','spotTSTClock','spotTSTCulture','spotTSTMuseums']){assert.ok(html.includes(`id="${id}"`));assert.ok(s.includes(`['${id}',`))}
+ assert.equal(views.length,69);assert.equal(views[50],null);assert.equal(views[51][0][2],670);
+ const html=fs.readFileSync('index.html','utf8');for(const id of ['spotWestKowloon','spotArtPark','spotTramRide','spotPeak','spotTerrace','spotDockside','spotFerryBoat','spotBusTerminus','spot1881','spotInland','spotK11','spotPeninsula','spotTST','spotTSTClock','spotTSTCulture','spotTSTMuseums']){assert.ok(html.includes(`id="${id}"`));assert.ok(s.includes(`['${id}',`))}
  assert.ok(html.indexOf('src="tst-waterfront.js')<html.indexOf('src="game.js'));
 });
 console.log('TST vertices:',context.builder.a.length/15,'collision bounds:',bounds.length+context.boxes.length);
@@ -57,4 +57,37 @@ test('Dockside steps up east of ARTUS and Signal Hill sits inland above the road
  assert.ok(rose[0]>artus[0] && rose[1]>artus[1]*2);
  assert.ok(hill[2]>rose[2] && hill[1]>55);
  assert.ok(bounds.some(b=>b.x===hill[0] && b.z===hill[2] && b.y>38));
+});
+
+test('West Kowloon has a clear harbour approach, continuous seawall and inland station towers',()=>{
+ const district=vm.runInContext(`(()=>{
+  const world=new Builder(),marks=[],solids=[],len=v=>Math.hypot(...v);
+  const BUILD=[.29,.63,0,1],CONCRETE=[.82,.08,0,0];
+  const landmark=(name,pos)=>marks.push({name,pos});
+  const bounds=(x,z,w,h,d,y=7)=>solids.push({x,z,w,h,d,y});
+  ${s.slice(s.indexOf('function quad(a,b,c,d,color'),s.indexOf('function bounds('))}
+  ${s.slice(s.indexOf('function bevelBlock'),s.indexOf('// Reference-led western massing'))}
+  ${s.slice(s.indexOf('function tower('),s.indexOf('// Central waterfront sample'))}
+  ${s.slice(s.indexOf('// Leave the harbour-facing'),s.indexOf('// V56: replace'))}
+  return {marks,solids,a:world.a};
+ })()`,context);
+ const {marks,solids,a}=district;
+ const shore=x=>context.HarbourTST.shore(x);
+ const point=name=>marks.find(m=>m.name===name).pos;
+ assert.ok(a.length>0&&a.every(Number.isFinite));
+ assert.ok(point('香港故宮文化博物館')[0]<point('自由空間')[0]);
+ assert.ok(point('自由空間')[0]<point('M+ 博物館')[0]);
+ assert.ok(point('ICC 環球貿易廣場')[2]>point('凱旋門')[2]);
+ assert.ok(point('君臨天下')[2]>point('M+ 博物館')[2]+180);
+ for(let i=0;i<a.length;i+=15){
+  assert.ok(a[i+2]>=shore(a[i])-.01,'geometry over water at '+a[i]+','+a[i+2]);
+  if(a[i+1]>82)assert.ok(a[i+2]>1200);
+ }
+ for(let x=-1830;x<=-690;x+=15){
+  assert.ok(context.HarbourTST.reserved(x,shore(x)+110,55,60));
+  assert.ok(context.HarbourTST.reserved(x,shore(x)+185,20,24));
+ }
+ for(const x of [-1980,-690])assert.ok(Math.abs(shore(x-.01)-shore(x+.01))<.1);
+ assert.ok(solids.some(b=>b.x===-1360&&b.y+b.h===492));
+ console.log('West Kowloon vertices',a.length/15);
 });
