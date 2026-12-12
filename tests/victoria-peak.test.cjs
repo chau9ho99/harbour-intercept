@@ -71,3 +71,18 @@ test('foothill terraces fill gentle blocks, leave steep gaps and clear the road 
  assert.ok(upper>20&&upper<100);
  assert.ok(levels.size>24);
 });
+
+test('both flanks have projecting glazed bays aligned with the occupied floors',()=>{
+ const boxes=[];
+ const world={box(...args){boxes.push(args)},quad(){},tri(){}};
+ const count=VictoriaPeak.foothillParcel({world,bounds(){}},0,-1640,6,31);
+ const shafts=boxes.filter(([x,y,z,w,h,d,c,m])=>m[3]===7&&w>=24);
+ assert.equal(shafts.length,count);
+ assert.ok(count>0);
+ for(const [x,y,z,w,h,d] of shafts)for(const side of [-1,1]){
+  const bays=boxes.filter(([bx,by,bz,bw,bh,bd,c,m])=>m[3]===24&&
+   Math.abs(bx-x-side*(w+bw)/2)<1e-6&&by===y&&bh===h);
+  assert.equal(bays.length,2);
+  assert.ok(bays[0][5]+bays[1][5]>=d*.6);
+ }
+});

@@ -121,12 +121,15 @@ if(type>.5&&type<2.5&&abs(N.y)<.5){
 if(type>5.5&&type<7.5&&abs(N.y)<.5){
  bool residential=type>6.5;vec2 grid=uv*(residential?vec2(12.,85./3.15):vec2(13.,22.));
  vec2 c=fract(grid),id=floor(grid),aa=max(fwidth(grid),vec2(.01));
- float detail=1.-smoothstep(.16,.85,max(aa.x,aa.y));
+ vec2 visibility=1.-smoothstep(vec2(.22),vec2(.95),aa);
+ float detail=visibility.x*visibility.y;
  float r=mix(.5,groundHash(id+floor(col.rb*317.)+floor(dot(wp.xz,N.xz)+.5)),detail);
  // Signed distance to the opening. Fade small lines before they shimmer in flight.
  vec2 inset=vec2(.35,.32)-abs(c-vec2(.5,.54));
  vec2 opening=smoothstep(-aa*.5,aa*.5,inset);
- float pane=mix(.448,opening.x*opening.y,detail);
+ // Keep floor bands when only the horizontal spacing becomes subpixel.
+ vec2 coverage=mix(vec2(.70,.64),opening,visibility);
+ float pane=coverage.x*coverage.y;
  float joints=(1.-smoothstep(.01,.025+aa.x,c.x))+(1.-smoothstep(.01,.025+aa.y,c.y));
  float frame=1.-smoothstep(.012,.022+aa.x*.5,abs(c.x-.5));
  float sill=1.-smoothstep(.018,.032+aa.y*.5,abs(c.y-.205));
@@ -136,13 +139,32 @@ if(type>5.5&&type<7.5&&abs(N.y)<.5){
  weather*=1.-smoothstep(.50,.80,streak)*.16;
  weather*=mix(.82,1.,smoothstep(8.,27.,wp.y));
  vec3 wall=col*weather*(1.+detail*(sill*.24*opening.x-joints*.13));
- vec3 glazing=mix(vec3(.028,.058,.08),vec3(.15,.21,.23),r);
+ vec3 glazing=mix(vec3(.016,.035,.052),vec3(.105,.16,.185),r);
  float curtain=step(.63,r)*smoothstep(.26,.30,c.y-(r-.63)*1.35)*detail;
  glazing=mix(glazing,vec3(.43,.385,.30),curtain*.72);
  glazing*=1.-detail*.46*recess;
  glazing=mix(glazing,vec3(.32,.34,.33),frame*detail);
- base=mix(wall,glazing,pane);glass=pane*.65*(1.-frame*detail)*(1.-curtain*.55);rough=mix(.83,.23,pane);metal=pane*.09;
+ base=mix(wall,glazing,pane);glass=pane*.43*(1.-frame*detail)*(1.-curtain*.55);rough=mix(.83,.23,pane);metal=pane*.09;
  em=step(.96,r)*pane*.025;
+}
+
+// Continuous horizontal window bands and deeper blue-grey glazing on the
+// projecting ends of apartment towers. UVs retain the physical floor pitch.
+if(type>23.5&&type<24.5&&abs(N.y)<.5){
+ vec2 grid=uv*vec2(55./2.15,85./3.15);
+ vec2 f=fract(grid),aa=max(fwidth(grid),vec2(.004));
+ vec2 detail=1.-smoothstep(vec2(.21),vec2(.94),aa);
+ float floorLight=groundHash(floor(grid)+floor(col.rg*135.));
+ float sash=1.-smoothstep(.022,.038+aa.x*.45,abs(f.x-.5));
+ float band=1.-smoothstep(.316-aa.y*.45,.316+aa.y*.45,abs(f.y-.55));
+ float pane=mix(.632,band,detail.y)*(1.-.8*sash*detail.x);
+ float shade=step(.74,floorLight)*detail.x*detail.y*smoothstep(.42,.55,f.y);
+ vec3 tint=mix(vec3(.019,.052,.076),vec3(.086,.165,.187),mix(.44,floorLight,detail.x*detail.y));
+ tint=mix(tint,vec3(.34,.29,.21),shade*.76);
+ float lip=1.-smoothstep(.018,.038+aa.y*.38,abs(f.y-.19));
+ base=mix(col*(.82+.55*lip*detail.y),tint,pane);
+ glass=pane*.43;rough=mix(.75,.19,pane);metal=.075;
+ em=step(.91,floorLight)*pane*.09*detail.x*detail.y;
 }
 
 // Coherent inland street grid shares the procedural building coordinates.
@@ -530,6 +552,11 @@ function midLevelsParcel(x,z,w,d,row,col){
   if(upper){
    world.box(tx+width*.06,base+shaft,tz,width*.82,upper*3.15,depth*.83,colour,facade);
    bounds(tx+width*.06,tz,width*.82,upper*3.15,depth*.83,base+shaft);
+  }
+  // Wrap the older podium towers with narrower glazed side bays too.
+  for(const side of [-1,1]){
+   const offset=old?0:depth*.19;
+   world.box(tx+side*(width/2+.43),base,tz+offset,.94,shaft,depth*(old?.58:.42),accent,[.7,.12,0,24]);
   }
   // Two projecting stacks face the hillside; real depth reads at a distance.
   for(const side of [-1,1]){
@@ -2103,7 +2130,7 @@ function combatUpgradeStep(dt,previous){
  let sb=contactBearing(supplyPoint);$('supplyGuide').textContent=supplyCooldown>0?'補給重開 '+Math.ceil(supplyCooldown)+'s':'補給 '+Math.round(sb.range)+'m · '+(Math.abs(sb.angle)<12?'前方':(sb.angle<0?'左轉 ':'右轉 ')+Math.round(Math.abs(sb.angle))+'°')+' · '+Math.round(supplyPoint[1])+'m 高度';
  $('leadCue').hidden=true;if(selected&&!selected.dead){let velocity=mul(forward(selected.yaw,selected.pitch),selected.speed),t=interceptTime(player.pos,selected.pos,velocity,740),lead=project(add(selected.pos,mul(velocity,t)));if(lead[2]>0&&lead[0]>.08&&lead[0]<.92&&lead[1]>.16&&lead[1]<.8){$('leadCue').hidden=false;$('leadCue').style.left=lead[0]*100+'%';$('leadCue').style.top=lead[1]*100+'%';}}
 }
-function reset(){signatureTime=signatureCD=0;clearFlightInput();$('paused').hidden=true;seed=(Math.random()*4294967296)>>>0;supplyPoint.splice(0,3,-230,185,850);score=combo=maxCombo=comboUntil=gunHeat=supplyCooldown=supplyCount=effectClock=hitConfirm=0;overheated=false;input.brake=false;crash=null;debris=[];impactFlash=0;shake=0;crashEmission=0;buildingImpactCount=0;document.body.classList.remove('crashing');$('crashAlert').hidden=true;enemySerial=0;enemyWarningCD=0;enemyShots=0;enemyHits=0;autoActive=false;autoSafetyHold=false;autoUses=0;autoScan=0;$('autoPursuit').classList.remove('active');$('autoStatus').hidden=true;tracked=null;threatSource=null;threatTime=0;combatStats={shots:0,hits:0,missiles:0,damage:0};$('trackTarget').classList.remove('active');$('threatWarning').hidden=true;rocketSalvos=4;rocketCD=0;flareCharges=3;flareCD=0;player={pos:[-230,135,500],yaw:0,pitch:0,roll:0,hp:100,speed:115,missiles:6};enemies=[];bullets=[];missiles=[];particles=[];kills=0;elapsed=0;spawnTimer=4;shotCD=0;missileCD=0;damage=0;selected=null;aimDuration=0;camPos=[-230,153,556];camTarget=[-230,148,320];for(let i=0;i<5;i++)spawn(true);$('kills').textContent='0';$('progress').style.setProperty('--prog','0%');}
+function reset(){signatureTime=signatureCD=0;clearFlightInput();$('paused').hidden=true;seed=(Math.random()*4294967296)>>>0;supplyPoint.splice(0,3,-230,185,850);score=combo=maxCombo=comboUntil=gunHeat=supplyCooldown=supplyCount=effectClock=hitConfirm=0;overheated=false;input.brake=false;crash=null;debris=[];impactFlash=0;shake=0;crashEmission=0;buildingImpactCount=0;document.body.classList.remove('crashing');$('crashAlert').hidden=true;enemySerial=0;enemyWarningCD=0;enemyShots=0;enemyHits=0;autoActive=false;autoSafetyHold=false;autoUses=0;autoScan=0;$('autoPursuit').classList.remove('active');$('autoStatus').hidden=true;tracked=null;threatSource=null;threatTime=0;combatStats={shots:0,hits:0,missiles:0,damage:0};$('trackTarget').classList.remove('active');$('threatWarning').hidden=true;rocketSalvos=4;rocketCD=0;flareCharges=3;flareCD=0;player={pos:[-230,135,500],yaw:0,pitch:0,roll:0,hp:100,speed:115,missiles:6};updateFlightArea(player.pos[0],player.pos[2],time,true);enemies=[];bullets=[];missiles=[];particles=[];kills=0;elapsed=0;spawnTimer=4;shotCD=0;missileCD=0;damage=0;selected=null;aimDuration=0;camPos=[-230,153,556];camTarget=[-230,148,320];for(let i=0;i<5;i++)spawn(true);$('kills').textContent='0';$('progress').style.setProperty('--prog','0%');}
 let introAge=0;const INTRO_LENGTH=7.2;
 function introPosition(){let t=clamp(introAge/INTRO_LENGTH,0,1),ease=t*t*(3-2*t);return [-230,mix(25,135,ease),mix(840,500,ease)];}
 function finishIntro(){if(mode!=='intro'||paused||!$('panel').hidden)return;clearFlightInput();mode='play';$('missionIntro').hidden=true;$('hud').hidden=false;document.body.classList.add('playing');$('status').textContent='MISSION ACTIVE';let fw=forward(player.yaw,player.pitch);camPos=camMode==='cockpit'?add(add(player.pos,mul(fw,4)),[0,1.7,0]):add(add(player.pos,mul(fw,-56)),[0,17,0]);camTarget=add(add(player.pos,mul(fw,180)),camMode==='cockpit'?[0,1.5,0]:[0,12,0]);audio();notify('敵機喺正前方 · 按住機炮開火',6);}
@@ -2469,7 +2496,50 @@ function contactBearing(pos){
  let altitude=pos[1]-player.pos[1];return{angle,behind:ahead<0,altitude,range:len(d)};
 }
 function altitudeHint(delta){return delta>30?'上方 '+Math.round(delta)+'m':delta< -30?'下方 '+Math.round(-delta)+'m':'同高度';}
-const radar=$('radar').getContext('2d');function hud(){let html='',nearest=null,nearDist=Infinity,visibleCount=0,edgeCounts=[0,0];let live=enemies.filter(e=>!e.dead),focus=tracked&&!tracked.dead?tracked:live.reduce((a,b)=>!a||len(sub(b.pos,player.pos))<len(sub(a.pos,player.pos))?b:a,null);for(let e of live){let dangerous=e===threatSource&&threatTime>0;let dist=len(sub(e.pos,player.pos));if(dist<nearDist){nearest=e;nearDist=dist;}let q=project(e.pos),onscreen=q[2]>0&&q[0]>.07&&q[0]<.93&&q[1]>.18&&q[1]<.78;let label=(e.ace?'★ ACE ':'')+(e===tracked?'追蹤 ':'')+'BANDIT '+String(e.id).padStart(2,'0')+(e.enemyType==='ARMOUR'?' · F-15 類':e.enemyType==='INTERCEPTOR'?' · F-16 高速':' · F-16 類');if(onscreen){visibleCount++;let occluded=!!firstCollision(camPos,e.pos,0);let size=clamp(35+15000/Math.max(160,dist),42,85);html+=`<div class="target-v2 ${(e===selected||e===tracked)?'selected':''} ${e===focus?'focus-contact':''} ${dangerous?'threat-contact':''}" style="left:${q[0]*100}%;top:${q[1]*100}%;width:${size}px;height:${size*.65}px"><i></i><b>${label}</b><small>${Math.round(dist)} m${occluded?' · 樓宇遮擋':''}${e===selected&&aimDuration>.45?' · LOCK':''}</small><span class="enemy-health"><em style="width:${e.hp/e.maxHp*100}%"></em></span></div>`; }else{
+// Districts follow the game's compressed waterfront and landmark positions.
+function flightArea(x,z){
+ const island=shoreline(x);
+ if(z<=island){
+  if(z<-2140&&x>=-2100&&x<-600)return '山頂 · The Peak';
+  if(z<-1460&&x>=-2350&&x<470)return '半山區 · Mid-Levels';
+  if(x<-3540)return '堅尼地城 · Kennedy Town';
+  if(x<-2860)return '石塘咀 · Shek Tong Tsui';
+  if(x<-2070)return '西營盤 · Sai Ying Pun';
+  if(x<-1240)return '上環 · Sheung Wan';
+  if(x<300)return '中環 · Central';
+  if(x<910)return '金鐘 · Admiralty';
+  if(x<2110)return '灣仔 · Wan Chai';
+  if(x<3130)return z<-1450?'跑馬地 · Happy Valley':'銅鑼灣 · Causeway Bay';
+  return x<3700?'天后 · Tin Hau':'北角 · North Point';
+ }
+ // Piers extend past the coastline used for the seawall.
+ if(x>=-295&&x<=225&&z>=1115&&z<=1215)return '尖沙咀 · Tsim Sha Tsui';
+ if(Math.abs(x-345)<=19&&Math.abs(z-(northshore(345)-30))<=56)return '尖沙咀 · Tsim Sha Tsui';
+ if((Math.abs(x-1810)<=25&&z<=-440)||
+    (Math.abs(x-1370)<116&&z<=-502)||
+    (Math.abs(x-1555)<=75&&Math.abs(z+490)<=55)||
+    (x>=1550&&x<=1790&&Math.abs(z+490)<=9))return '灣仔 · Wan Chai';
+ if(z<northshore(x))return '維多利亞港 · Victoria Harbour';
+ if(x<-1935)return '西九龍 · West Kowloon';
+ if(x<-630&&z<1195)return '西九文化區 · West Kowloon Cultural District';
+ if(x<-630&&z<1650)return '九龍站 · Kowloon Station';
+ if(x>2240)return x>3350?'黃埔 · Whampoa':'紅磡 · Hung Hom';
+ if(z>2240)return '油麻地 · Yau Ma Tei';
+ if(z>1810||x<-630)return '佐敦 · Jordan';
+ return x<1430?'尖沙咀 · Tsim Sha Tsui':'尖東 · Tsim Sha Tsui East';
+}
+let shownArea='',pendingArea='',areaSince=0;
+function updateFlightArea(x,z,now,instant=false){
+ const area=flightArea(x,z);
+ if(area!==pendingArea){pendingArea=area;areaSince=now;}
+ // Hold briefly at a boundary to suppress flicker during a tight turn.
+ if(area===shownArea||(!instant&&shownArea&&now-areaSince<.16))return;
+ shownArea=area;
+ const [zh,en]=area.split(' · ');
+ $('areaZh').textContent=zh;
+ $('areaEn').textContent=en;
+}
+const radar=$('radar').getContext('2d');function hud(){updateFlightArea(player.pos[0],player.pos[2],time);let html='',nearest=null,nearDist=Infinity,visibleCount=0,edgeCounts=[0,0];let live=enemies.filter(e=>!e.dead),focus=tracked&&!tracked.dead?tracked:live.reduce((a,b)=>!a||len(sub(b.pos,player.pos))<len(sub(a.pos,player.pos))?b:a,null);for(let e of live){let dangerous=e===threatSource&&threatTime>0;let dist=len(sub(e.pos,player.pos));if(dist<nearDist){nearest=e;nearDist=dist;}let q=project(e.pos),onscreen=q[2]>0&&q[0]>.07&&q[0]<.93&&q[1]>.18&&q[1]<.78;let label=(e.ace?'★ ACE ':'')+(e===tracked?'追蹤 ':'')+'BANDIT '+String(e.id).padStart(2,'0')+(e.enemyType==='ARMOUR'?' · F-15 類':e.enemyType==='INTERCEPTOR'?' · F-16 高速':' · F-16 類');if(onscreen){visibleCount++;let occluded=!!firstCollision(camPos,e.pos,0);let size=clamp(35+15000/Math.max(160,dist),42,85);html+=`<div class="target-v2 ${(e===selected||e===tracked)?'selected':''} ${e===focus?'focus-contact':''} ${dangerous?'threat-contact':''}" style="left:${q[0]*100}%;top:${q[1]*100}%;width:${size}px;height:${size*.65}px"><i></i><b>${label}</b><small>${Math.round(dist)} m${occluded?' · 樓宇遮擋':''}${e===selected&&aimDuration>.45?' · LOCK':''}</small><span class="enemy-health"><em style="width:${e.hp/e.maxHp*100}%"></em></span></div>`; }else{
  // Separate off-screen contacts into rows, keeping every enemy visible.
  let bearing=contactBearing(e.pos),isRear=bearing.behind,turn=bearing.angle<0?'左轉':'右轉';
  let degrees=Math.round(Math.abs(bearing.angle)),vertical=altitudeHint(bearing.altitude);

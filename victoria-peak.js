@@ -199,7 +199,17 @@ globalThis.VictoriaPeak=(()=>{
     // Projecting window bays flank a recessed band of balconies.
     for(const side of [-1,1]){
      world.box(tx+side*w*.325,deck,front+1.4,w*.28,h,3.2,accent,tile);
-     world.box(tx+side*(w/2-.6),deck,tz,1.6,h+.6,d*.78,trim,stone);
+     // Narrow tile piers leave the existing windows exposed. Paired projecting
+     // bays remain visible when flying parallel to the hillside streets.
+     const flank=tx+side*w/2,bay=[.7,.12,0,24];
+     const span=d*(n%3===0?.31:.36);
+     for(const end of [-1,1]){
+      const reach=end===1?1.18:.86;
+      world.box(flank+side*reach*.5,deck,tz+end*d*.245,reach,h,span,end===1?trim:paint,bay);
+     }
+     world.box(flank+side*.18,deck,tz,.42,h+.6,d*.08,accent,stone);
+     for(let f=5+n%4;f<floors;f+=7)
+      world.box(flank+side*.62,deck+f*3.15,tz,1.34,.44,d*.91,trim,stone);
     }
     const half=w*.18;
     for(let f=1;f<floors;f++){

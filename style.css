@@ -118,3 +118,16 @@
 #tourControls div{display:flex;gap:5px}
 #tourControls button{flex:1;min-height:44px;margin:0}
 #tourControls button:disabled{opacity:.45}
+
+/* Bilingual area readout shares the mission column in both camera modes. */
+body.playing .missionbar{opacity:1}
+#flightArea{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;width:fit-content;max-width:min(44vw,370px);padding:5px 9px;border-left:2px solid #96f7cd;background:rgba(5,24,31,.78);font:600 15px/1.25 system-ui,sans-serif;color:#fff}
+#areaEn{font-size:14px;font-weight:500;color:#b3f4de}
+@media(max-width:700px){
+ #flightArea{display:grid;max-width:min(55vw,218px);font-size:14px}
+ #areaEn{font-size:13px}
+}
+@media(max-height:520px){
+ #flightArea{display:flex;max-width:42vw;font-size:13px;padding:3px 6px}
+ #areaEn{font-size:12px}
+}
